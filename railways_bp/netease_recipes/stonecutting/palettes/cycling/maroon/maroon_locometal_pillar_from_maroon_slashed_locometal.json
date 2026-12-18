@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_maroon_locometal_pillar_from_maroon_slashed_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:maroon_slashed_locometal"}],"result":{"item":"railways:maroon_locometal_pillar","count":1}}}

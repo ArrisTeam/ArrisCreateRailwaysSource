@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/light_blue_locometal_end_ladder","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/end_ladder"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":3}],"results":[{"item":"railways:light_blue_locometal_end_ladder"}]}

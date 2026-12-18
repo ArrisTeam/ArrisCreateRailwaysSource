@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/olive_green_from_lime_green","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":5},{"fluid":"railways:paint","amount":125,"aux":13}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":30}]}

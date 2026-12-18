@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/purple_sliding_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/sliding_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":10}],"results":[{"item":"railways:purple_sliding_locometal_door"}]}

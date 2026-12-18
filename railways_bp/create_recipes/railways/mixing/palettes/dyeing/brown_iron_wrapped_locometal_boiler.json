@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/brown_iron_wrapped_locometal_boiler","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/iron_wrapped_boiler"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":12}],"results":[{"item":"railways:brown_iron_wrapped_locometal_boiler"}]}

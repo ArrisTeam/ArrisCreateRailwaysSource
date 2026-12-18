@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_smokestack_long_iron_cap_copper_from_smokestack_long_copper"},"tags":["stonecutter"],"ingredients":[{"item":"railways:smokestack_long_copper"}],"result":{"item":"railways:smokestack_long_iron_cap_copper","count":1}}}

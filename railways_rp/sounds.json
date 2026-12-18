@@ -1,0 +1,1 @@
+{"entity_sounds":{"entities":{"railways:conductor":{"volume":1.0,"pitch":[0.8,1.2],"events":{"hurt":"dig.netherite","death":{"sound":"hit.netherrack","volume":1.545,"pitch":0.75}}}}}}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/royal_blue_riveted_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/riveted"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":23}],"results":[{"item":"railways:royal_blue_riveted_locometal"}]}

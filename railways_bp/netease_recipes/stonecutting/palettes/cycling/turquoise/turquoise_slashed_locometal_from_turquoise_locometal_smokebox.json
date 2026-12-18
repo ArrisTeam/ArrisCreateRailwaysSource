@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_turquoise_slashed_locometal_from_turquoise_locometal_smokebox"},"tags":["stonecutter"],"ingredients":[{"item":"railways:turquoise_locometal_smokebox"}],"result":{"item":"railways:turquoise_slashed_locometal","count":1}}}

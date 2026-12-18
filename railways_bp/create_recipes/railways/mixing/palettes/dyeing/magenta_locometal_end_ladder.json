@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/magenta_locometal_end_ladder","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/end_ladder"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":2}],"results":[{"item":"railways:magenta_locometal_end_ladder"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.10","minecraft:item":{"components":{"minecraft:max_stack_size":64,"netease:customtips":{"value":"§4未绑定§r"}},"description":{"category":"railways","identifier":"railways:conductor_whistle","register_to_create_menu":true}}}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_blue_hinged_locometal_door_from_blue_folding_locometal_door"},"tags":["stonecutter"],"ingredients":[{"item":"railways:blue_folding_locometal_door"}],"result":{"item":"railways:blue_hinged_locometal_door","count":1}}}

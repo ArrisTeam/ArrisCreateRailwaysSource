@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:fuel_tank"},"tags":["crafting_table"],"pattern":["S","F","S"],"key":{"F":{"item":"create:fluid_tank"},"S":{"item":"create:sturdy_sheet"}},"result":{"item":"railways:fuel_tank","count":1}}}

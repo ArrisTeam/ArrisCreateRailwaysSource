@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_cyan_folding_locometal_door_from_cyan_hinged_locometal_door"},"tags":["stonecutter"],"ingredients":[{"item":"railways:cyan_hinged_locometal_door"}],"result":{"item":"railways:cyan_folding_locometal_door","count":1}}}

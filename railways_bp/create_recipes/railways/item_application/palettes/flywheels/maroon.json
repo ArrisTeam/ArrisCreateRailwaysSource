@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/maroon","type":"create:item_application","ingredients":[{"item":"railways:maroon_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:maroon_locometal_flywheel"}],"preserveStates":["create:axis"]}

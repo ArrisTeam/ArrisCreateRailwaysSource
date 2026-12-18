@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_smokestack_streamlined"},"tags":["crafting_table"],"pattern":["#+#"],"key":{"#":{"item":"create:iron_sheet"},"+":{"item":"minecraft:campfire"}},"result":{"item":"railways:smokestack_streamlined","count":1}}}

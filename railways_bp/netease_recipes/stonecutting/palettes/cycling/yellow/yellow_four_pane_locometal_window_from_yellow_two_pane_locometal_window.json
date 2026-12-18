@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_yellow_four_pane_locometal_window_from_yellow_two_pane_locometal_window"},"tags":["stonecutter"],"ingredients":[{"item":"railways:yellow_two_pane_locometal_window"}],"result":{"item":"railways:yellow_four_pane_locometal_window","count":1}}}

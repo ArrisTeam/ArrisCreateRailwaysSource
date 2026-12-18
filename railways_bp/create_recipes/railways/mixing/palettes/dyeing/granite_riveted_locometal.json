@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/granite_riveted_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/riveted"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":17}],"results":[{"item":"railways:granite_riveted_locometal"}]}

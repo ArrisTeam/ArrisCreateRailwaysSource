@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:crafting_palettes_trapdoors_magenta_locometal_trapdoor"},"tags":["crafting_table"],"ingredients":[{"tag":"railways:wooden_trapdoors"},{"item":"railways:magenta_riveted_locometal"}],"result":{"item":"railways:magenta_locometal_trapdoor","count":1}}}

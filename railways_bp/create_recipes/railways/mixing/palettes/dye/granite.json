@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/granite","type":"create:mixing","ingredients":[{"item":"minecraft:granite"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":17}],"heatRequirement":"heated"}

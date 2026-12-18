@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/pine_green","type":"create:item_application","ingredients":[{"item":"railways:pine_green_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:pine_green_locometal_flywheel"}],"preserveStates":["create:axis"]}

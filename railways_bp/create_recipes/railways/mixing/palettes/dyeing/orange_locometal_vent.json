@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/orange_locometal_vent","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/vent"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":1}],"results":[{"item":"railways:orange_locometal_vent"}]}

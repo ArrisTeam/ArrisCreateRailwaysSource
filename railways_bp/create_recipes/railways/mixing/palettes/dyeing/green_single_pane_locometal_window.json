@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/green_single_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/single_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":13}],"results":[{"item":"railways:green_single_pane_locometal_window"}]}

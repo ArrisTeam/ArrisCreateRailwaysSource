@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_ochrum_plated_locometal_from_ochrum_locometal_vent"},"tags":["stonecutter"],"ingredients":[{"item":"railways:ochrum_locometal_vent"}],"result":{"item":"railways:ochrum_plated_locometal","count":1}}}

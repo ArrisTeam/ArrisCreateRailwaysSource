@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_smokestack_coalburner_iron_cap_brass_from_smokestack_coalburner_copper"},"tags":["stonecutter"],"ingredients":[{"item":"railways:smokestack_coalburner_copper"}],"result":{"item":"railways:smokestack_coalburner_iron_cap_brass","count":1}}}

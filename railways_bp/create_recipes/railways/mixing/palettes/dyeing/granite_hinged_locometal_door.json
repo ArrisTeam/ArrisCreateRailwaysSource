@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/granite_hinged_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hinged_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":17}],"results":[{"item":"railways:granite_hinged_locometal_door"}]}

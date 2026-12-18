@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/dripstone","type":"create:item_application","ingredients":[{"item":"railways:dripstone_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:dripstone_locometal_flywheel"}],"preserveStates":["create:axis"]}

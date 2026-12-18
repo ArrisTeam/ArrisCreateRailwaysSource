@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/limestone","type":"create:item_application","ingredients":[{"item":"railways:limestone_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:limestone_locometal_flywheel"}],"preserveStates":["create:axis"]}

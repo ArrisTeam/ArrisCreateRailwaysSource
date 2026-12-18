@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/yellow_wrapped_locometal_smokebox","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_smokebox"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":4}],"results":[{"item":"railways:yellow_wrapped_locometal_smokebox"}]}

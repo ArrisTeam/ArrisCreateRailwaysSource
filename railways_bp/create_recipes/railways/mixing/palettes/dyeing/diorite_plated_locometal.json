@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/diorite_plated_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/plated"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":24}],"results":[{"item":"railways:diorite_plated_locometal"}]}

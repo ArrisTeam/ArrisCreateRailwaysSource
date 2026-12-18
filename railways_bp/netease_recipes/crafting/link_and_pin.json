@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_link_and_pin"},"tags":["crafting_table"],"pattern":["__ ","#I,","__ "],"key":{"#":{"item":"create:industrial_iron_block"},",":{"item":"minecraft:iron_nugget"},"I":{"item":"create:shaft"},"_":{"item":"create:iron_sheet"}},"result":{"item":"railways:link_and_pin","count":4}}}

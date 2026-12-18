@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/brown_copper_wrapped_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/copper_wrapped_slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":12}],"results":[{"item":"railways:brown_copper_wrapped_locometal"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_limestone_locometal_smokebox_from_limestone_flat_slashed_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:limestone_flat_slashed_locometal"}],"result":{"item":"railways:limestone_locometal_smokebox","count":1}}}

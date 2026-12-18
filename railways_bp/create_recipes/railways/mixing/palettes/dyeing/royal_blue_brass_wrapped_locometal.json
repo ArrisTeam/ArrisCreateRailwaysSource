@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/royal_blue_brass_wrapped_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":23}],"results":[{"item":"railways:royal_blue_brass_wrapped_locometal"}]}

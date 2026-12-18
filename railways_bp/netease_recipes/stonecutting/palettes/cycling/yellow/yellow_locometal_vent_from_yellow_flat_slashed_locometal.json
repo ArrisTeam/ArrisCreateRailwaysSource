@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_yellow_locometal_vent_from_yellow_flat_slashed_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:yellow_flat_slashed_locometal"}],"result":{"item":"railways:yellow_locometal_vent","count":1}}}

@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+from ._binding import ModuleBinding, requireHost
+
+requireHost(__name__)
+
+_b0 = ModuleBinding('Content.Client.Train.TrackRenderClient')
+_b1 = ModuleBinding('Content.Client.Systems.TrackOutlineSystem')
+_b2 = ModuleBinding('Content.Client.Train.TrackPlacementInput')
+_b3 = ModuleBinding('Content.Shared.TrackBezier')
+_b4 = ModuleBinding('Content.Shared.TrackShapes')
+_b5 = ModuleBinding('Content.Shared.TrackMaterials')
+
+addCasingListener = _b0.bind('addCasingListener')
+casingOf = _b0.bind('casingOf')
+curveCasingOf = _b0.bind('curveCasingOf')
+casingItems = _b0.bind('casingItems')
+cellEntry = _b0.bind('cellEntry')
+curveRecord = _b0.bind('curveRecord')
+addCurveUseHandler = _b1.bind('addCurveUseHandler')
+swingHand = _b2.bind('swingHand')
+makeCurve = _b3.bind('makeCurve')
+sampleBoundaries = _b3.bind('sampleBoundaries')
+bakeSegments = _b3.bind('bakeSegments')
+directionToYawPitchRoll = _b3.bind('directionToYawPitchRoll')
+RAIL_OFFSET = _b3.bind('RAIL_OFFSET')
+BASE_ORDER = _b4.bind('BASE_ORDER')
+STATE_BASE = _b4.bind('STATE_BASE')
+STATE_ROT = _b4.bind('STATE_ROT')
+decodeShape = _b4.bind('decodeShape')
+gaugeOf = _b5.bind('gaugeOf')

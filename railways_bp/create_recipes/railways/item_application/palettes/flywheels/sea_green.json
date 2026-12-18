@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/sea_green","type":"create:item_application","ingredients":[{"item":"railways:sea_green_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:sea_green_locometal_flywheel"}],"preserveStates":["create:axis"]}

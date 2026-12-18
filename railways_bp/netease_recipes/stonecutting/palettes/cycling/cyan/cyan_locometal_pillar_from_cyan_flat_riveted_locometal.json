@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_cyan_locometal_pillar_from_cyan_flat_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:cyan_flat_riveted_locometal"}],"result":{"item":"railways:cyan_locometal_pillar","count":1}}}

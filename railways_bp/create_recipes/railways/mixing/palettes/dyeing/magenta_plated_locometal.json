@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/magenta_plated_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/plated"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":2}],"results":[{"item":"railways:magenta_plated_locometal"}]}

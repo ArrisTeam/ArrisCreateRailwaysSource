@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/granite_iron_wrapped_locometal_smokebox","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/iron_wrapped_smokebox"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":17}],"results":[{"item":"railways:granite_iron_wrapped_locometal_smokebox"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_gray_plated_locometal_from_gray_slashed_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:gray_slashed_locometal"}],"result":{"item":"railways:gray_plated_locometal","count":1}}}

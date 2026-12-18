@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_limestone_flat_riveted_locometal_from_limestone_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:limestone_riveted_locometal"}],"result":{"item":"railways:limestone_flat_riveted_locometal","count":1}}}

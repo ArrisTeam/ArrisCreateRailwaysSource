@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/chartreuse_from_yellow_green","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":4},{"fluid":"railways:paint","amount":125,"aux":13}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":20}]}

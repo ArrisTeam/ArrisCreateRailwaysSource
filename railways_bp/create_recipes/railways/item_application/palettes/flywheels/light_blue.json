@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/light_blue","type":"create:item_application","ingredients":[{"item":"railways:light_blue_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:light_blue_locometal_flywheel"}],"preserveStates":["create:axis"]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_vermilion_hinged_locometal_door_from_vermilion_sliding_locometal_door"},"tags":["stonecutter"],"ingredients":[{"item":"railways:vermilion_sliding_locometal_door"}],"result":{"item":"railways:vermilion_hinged_locometal_door","count":1}}}

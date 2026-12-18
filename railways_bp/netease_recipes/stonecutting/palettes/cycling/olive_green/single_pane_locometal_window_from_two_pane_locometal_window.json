@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_olive_green_single_pane_locometal_window_from_olive_green_two_pane_locometal_window"},"tags":["stonecutter"],"ingredients":[{"item":"railways:olive_green_two_pane_locometal_window"}],"result":{"item":"railways:olive_green_single_pane_locometal_window","count":1}}}

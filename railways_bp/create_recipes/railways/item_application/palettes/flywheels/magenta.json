@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/magenta","type":"create:item_application","ingredients":[{"item":"railways:magenta_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:magenta_locometal_flywheel"}],"preserveStates":["create:axis"]}

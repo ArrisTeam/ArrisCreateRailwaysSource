@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/magenta_locometal_pillar","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/pillar"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":2}],"results":[{"item":"railways:magenta_locometal_pillar"}]}

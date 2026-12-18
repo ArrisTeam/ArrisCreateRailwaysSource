@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/white","type":"create:item_application","ingredients":[{"item":"railways:white_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:white_locometal_flywheel"}],"preserveStates":["create:axis"]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:crafting_palettes_doors_ochrum_hinged_locometal_door"},"tags":["crafting_table"],"ingredients":[{"tag":"railways:wooden_doors"},{"item":"railways:ochrum_riveted_locometal"}],"result":{"item":"railways:ochrum_hinged_locometal_door","count":1}}}

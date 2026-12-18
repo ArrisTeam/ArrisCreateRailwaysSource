@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/granite_locometal_vent","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/vent"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":17}],"results":[{"item":"railways:granite_locometal_vent"}]}

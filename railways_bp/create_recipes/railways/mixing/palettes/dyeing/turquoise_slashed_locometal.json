@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/turquoise_slashed_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":22}],"results":[{"item":"railways:turquoise_slashed_locometal"}]}

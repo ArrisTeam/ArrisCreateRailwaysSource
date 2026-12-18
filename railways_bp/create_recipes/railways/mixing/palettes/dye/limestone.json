@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/limestone","type":"create:mixing","ingredients":[{"item":"create:limestone"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":25}],"heatRequirement":"heated"}

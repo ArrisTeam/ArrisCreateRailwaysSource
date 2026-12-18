@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/diorite","type":"create:item_application","ingredients":[{"item":"railways:diorite_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:diorite_locometal_flywheel"}],"preserveStates":["create:axis"]}

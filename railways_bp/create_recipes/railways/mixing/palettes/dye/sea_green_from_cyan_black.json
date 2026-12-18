@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/sea_green_from_cyan_black","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":9},{"fluid":"railways:paint","amount":125,"aux":15}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":31}]}

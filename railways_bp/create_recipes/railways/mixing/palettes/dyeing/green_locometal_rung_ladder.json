@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/green_locometal_rung_ladder","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/rung_ladder"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":13}],"results":[{"item":"railways:green_locometal_rung_ladder"}]}

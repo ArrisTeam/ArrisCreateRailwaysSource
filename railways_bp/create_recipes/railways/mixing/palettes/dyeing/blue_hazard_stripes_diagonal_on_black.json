@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/blue_hazard_stripes_diagonal_on_black","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hazard_stripes_diagonal_black"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":11}],"results":[{"item":"railways:blue_hazard_stripes_diagonal_on_black"}]}

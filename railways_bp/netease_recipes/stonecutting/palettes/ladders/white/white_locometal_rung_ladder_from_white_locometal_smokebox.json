@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:stonecutting_palettes_ladders_white_locometal_rung_ladder_from_white_locometal_smokebox"},"tags":["stonecutter"],"ingredients":[{"item":"railways:white_locometal_smokebox"}],"result":{"item":"railways:white_locometal_rung_ladder","count":2}}}

@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/lime","type":"create:item_application","ingredients":[{"item":"railways:lime_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:lime_locometal_flywheel"}],"preserveStates":["create:axis"]}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/sea_green_hazard_stripes_diagonal_on_white","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hazard_stripes_diagonal_white"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":31}],"results":[{"item":"railways:sea_green_hazard_stripes_diagonal_on_white"}]}

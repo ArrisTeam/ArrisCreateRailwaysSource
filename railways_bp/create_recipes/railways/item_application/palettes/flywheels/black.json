@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/black","type":"create:item_application","ingredients":[{"item":"railways:black_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:black_locometal_flywheel"}],"preserveStates":["create:axis"]}

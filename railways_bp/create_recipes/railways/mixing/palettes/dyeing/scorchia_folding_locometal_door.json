@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/scorchia_folding_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/folding_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":27}],"results":[{"item":"railways:scorchia_folding_locometal_door"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:dying_existing_cap_light_gray"},"tags":["crafting_table"],"ingredients":[{"tag":"railways:conductor_caps"},{"item":"minecraft:light_gray_dye"}],"result":{"item":"railways:light_gray_conductor_cap","count":1}}}

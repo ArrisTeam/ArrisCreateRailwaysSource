@@ -1,0 +1,1 @@
+{"id":"railways:mechanical_crafting/scorchia_locometal_boiler","type":"create:mechanical_crafting","pattern":["  #  "," #u# ","#///#"," #/# ","  #  "],"key":{"#":{"item":"railways:scorchia_slashed_locometal"},"/":{"item":"minecraft:blaze_rod"},"u":{"item":"minecraft:bucket"}},"result":{"item":"railways:scorchia_locometal_boiler","count":4}}

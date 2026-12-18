@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/pine_green_hinged_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hinged_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":21}],"results":[{"item":"railways:pine_green_hinged_locometal_door"}]}

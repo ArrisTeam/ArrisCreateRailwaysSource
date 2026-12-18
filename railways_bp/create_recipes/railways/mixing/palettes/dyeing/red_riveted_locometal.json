@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/red_riveted_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/riveted"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":14}],"results":[{"item":"railways:red_riveted_locometal"}]}

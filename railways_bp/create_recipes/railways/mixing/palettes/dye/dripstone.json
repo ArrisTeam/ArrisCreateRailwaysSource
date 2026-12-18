@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/dripstone","type":"create:mixing","ingredients":[{"item":"minecraft:dripstone_block"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":18}],"heatRequirement":"heated"}

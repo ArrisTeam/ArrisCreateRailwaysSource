@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/olive_green_locometal_pillar","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/pillar"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":30}],"results":[{"item":"railways:olive_green_locometal_pillar"}]}

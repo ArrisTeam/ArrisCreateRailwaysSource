@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_cyan_slashed_locometal_from_cyan_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:cyan_riveted_locometal"}],"result":{"item":"railways:cyan_slashed_locometal","count":1}}}

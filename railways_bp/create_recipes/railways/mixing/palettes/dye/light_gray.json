@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/light_gray","type":"create:mixing","ingredients":[{"item":"minecraft:light_gray_dye"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":8}]}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/blue_two_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/two_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":11}],"results":[{"item":"railways:blue_two_pane_locometal_window"}]}

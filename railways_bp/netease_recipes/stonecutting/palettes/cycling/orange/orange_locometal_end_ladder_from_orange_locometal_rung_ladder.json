@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_orange_locometal_end_ladder_from_orange_locometal_rung_ladder"},"tags":["stonecutter"],"ingredients":[{"item":"railways:orange_locometal_rung_ladder"}],"result":{"item":"railways:orange_locometal_end_ladder","count":1}}}

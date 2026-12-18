@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/limestone_wrapped_locometal_smokebox","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_smokebox"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":25}],"results":[{"item":"railways:limestone_wrapped_locometal_smokebox"}]}

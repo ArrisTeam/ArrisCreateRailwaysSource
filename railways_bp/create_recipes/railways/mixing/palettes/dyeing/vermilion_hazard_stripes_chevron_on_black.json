@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/vermilion_hazard_stripes_chevron_on_black","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hazard_stripes_chevron_black"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":29}],"results":[{"item":"railways:vermilion_hazard_stripes_chevron_on_black"}]}

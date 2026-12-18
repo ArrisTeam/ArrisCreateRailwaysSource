@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_palettes_wrapping_orange_copper_wrapped_locometal"},"tags":["crafting_table"],"pattern":["###","#d#","###"],"key":{"#":{"item":"railways:orange_slashed_locometal"},"d":{"item":"minecraft:copper_ingot"}},"result":{"item":"railways:orange_copper_wrapped_locometal","count":8}}}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/diorite_round_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/round_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":24}],"results":[{"item":"railways:diorite_round_pane_locometal_window"}]}

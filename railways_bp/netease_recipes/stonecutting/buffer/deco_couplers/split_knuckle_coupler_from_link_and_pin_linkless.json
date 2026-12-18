@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_split_knuckle_coupler_from_link_and_pin_linkless"},"tags":["stonecutter"],"ingredients":[{"item":"railways:link_and_pin_linkless"}],"result":{"item":"railways:split_knuckle_coupler","count":1}}}

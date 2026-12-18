@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/purple_from_blue_red","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":11},{"fluid":"railways:paint","amount":125,"aux":14}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":10}]}

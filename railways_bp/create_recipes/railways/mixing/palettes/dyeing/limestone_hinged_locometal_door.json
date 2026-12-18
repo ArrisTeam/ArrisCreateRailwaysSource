@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/limestone_hinged_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hinged_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":25}],"results":[{"item":"railways:limestone_hinged_locometal_door"}]}

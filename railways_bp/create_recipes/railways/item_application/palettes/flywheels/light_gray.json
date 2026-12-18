@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/light_gray","type":"create:item_application","ingredients":[{"item":"railways:light_gray_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:light_gray_locometal_flywheel"}],"preserveStates":["create:axis"]}

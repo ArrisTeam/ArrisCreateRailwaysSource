@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:stonecutting_palettes_ladders_sea_green_locometal_rung_ladder_from_sea_green_flat_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:sea_green_flat_riveted_locometal"}],"result":{"item":"railways:sea_green_locometal_rung_ladder","count":2}}}

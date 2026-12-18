@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/pink_from_red_white","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":14},{"fluid":"railways:paint","amount":125,"aux":0}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":6}]}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/diorite_iron_wrapped_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/iron_wrapped_slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":24}],"results":[{"item":"railways:diorite_iron_wrapped_locometal"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_royal_blue_flat_slashed_locometal_from_royal_blue_flat_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:royal_blue_flat_riveted_locometal"}],"result":{"item":"railways:royal_blue_flat_slashed_locometal","count":1}}}

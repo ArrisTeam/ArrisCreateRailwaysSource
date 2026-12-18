@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_magenta_locometal_vent_from_magenta_locometal_smokebox"},"tags":["stonecutter"],"ingredients":[{"item":"railways:magenta_locometal_smokebox"}],"result":{"item":"railways:magenta_locometal_vent","count":1}}}

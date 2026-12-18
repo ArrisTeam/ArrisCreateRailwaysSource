@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/granite","type":"create:item_application","ingredients":[{"item":"railways:granite_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:granite_locometal_flywheel"}],"preserveStates":["create:axis"]}

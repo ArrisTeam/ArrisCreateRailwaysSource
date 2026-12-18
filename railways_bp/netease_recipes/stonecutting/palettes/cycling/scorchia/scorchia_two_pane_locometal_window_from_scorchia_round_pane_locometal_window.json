@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_scorchia_two_pane_locometal_window_from_scorchia_round_pane_locometal_window"},"tags":["stonecutter"],"ingredients":[{"item":"railways:scorchia_round_pane_locometal_window"}],"result":{"item":"railways:scorchia_two_pane_locometal_window","count":1}}}

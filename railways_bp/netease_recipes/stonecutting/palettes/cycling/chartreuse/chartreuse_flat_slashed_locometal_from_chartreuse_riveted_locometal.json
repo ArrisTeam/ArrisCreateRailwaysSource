@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_chartreuse_flat_slashed_locometal_from_chartreuse_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:chartreuse_riveted_locometal"}],"result":{"item":"railways:chartreuse_flat_slashed_locometal","count":1}}}

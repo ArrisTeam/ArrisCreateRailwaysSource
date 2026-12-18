@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/scorchia_copper_wrapped_locometal_smokebox","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/copper_wrapped_smokebox"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":27}],"results":[{"item":"railways:scorchia_copper_wrapped_locometal_smokebox"}]}

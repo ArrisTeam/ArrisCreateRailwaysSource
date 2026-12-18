@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/cyan_hazard_stripes_chevron_on_white","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hazard_stripes_chevron_white"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":9}],"results":[{"item":"railways:cyan_hazard_stripes_chevron_on_white"}]}

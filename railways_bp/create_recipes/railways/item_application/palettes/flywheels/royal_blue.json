@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/royal_blue","type":"create:item_application","ingredients":[{"item":"railways:royal_blue_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:royal_blue_locometal_flywheel"}],"preserveStates":["create:axis"]}

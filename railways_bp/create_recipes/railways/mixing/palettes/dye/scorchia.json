@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/scorchia","type":"create:mixing","ingredients":[{"item":"create:scorchia"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":27}],"heatRequirement":"heated"}

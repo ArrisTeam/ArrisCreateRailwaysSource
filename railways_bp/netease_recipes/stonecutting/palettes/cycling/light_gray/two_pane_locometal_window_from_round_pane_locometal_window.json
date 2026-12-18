@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_light_gray_two_pane_locometal_window_from_light_gray_round_pane_locometal_window"},"tags":["stonecutter"],"ingredients":[{"item":"railways:light_gray_round_pane_locometal_window"}],"result":{"item":"railways:light_gray_two_pane_locometal_window","count":1}}}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_track_coupler"},"tags":["crafting_table"],"pattern":["=","#","T"],"key":{"#":{"item":"minecraft:redstone"},"=":{"item":"create:iron_sheet"},"T":{"item":"create:railway_casing"}},"result":{"item":"railways:track_coupler","count":1}}}

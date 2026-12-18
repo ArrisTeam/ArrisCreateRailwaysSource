@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_dripstone_two_pane_locometal_window_from_dripstone_four_pane_locometal_window"},"tags":["stonecutter"],"ingredients":[{"item":"railways:dripstone_four_pane_locometal_window"}],"result":{"item":"railways:dripstone_two_pane_locometal_window","count":1}}}

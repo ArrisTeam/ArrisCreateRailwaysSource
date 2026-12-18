@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_wooden_headstock_split_knuckle_coupler_from_wooden_headstock_link_and_pin_linkless"},"tags":["stonecutter"],"ingredients":[{"item":"railways:wooden_headstock_link_and_pin_linkless"}],"result":{"item":"railways:wooden_headstock_split_knuckle_coupler","count":1}}}

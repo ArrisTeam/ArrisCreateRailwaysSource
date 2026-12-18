@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_semaphore"},"tags":["crafting_table"],"pattern":[" S ","FCT"," S "],"key":{"C":{"item":"create:andesite_casing"},"F":{"tag":"railways:fences"},"S":{"item":"create:iron_sheet"},"T":{"item":"create:electron_tube"}},"result":{"item":"railways:semaphore","count":4}}}

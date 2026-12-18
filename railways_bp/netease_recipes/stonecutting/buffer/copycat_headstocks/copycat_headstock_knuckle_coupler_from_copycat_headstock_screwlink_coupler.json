@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_copycat_headstock_knuckle_coupler_from_copycat_headstock_screwlink_coupler"},"tags":["stonecutter"],"ingredients":[{"item":"railways:copycat_headstock_screwlink_coupler"}],"result":{"item":"railways:copycat_headstock_knuckle_coupler","count":1}}}

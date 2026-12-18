@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:stonecutting_conductor_vent_from_industrial_iron_block"},"tags":["stonecutter"],"ingredients":[{"item":"create:industrial_iron_block"}],"result":{"item":"railways:conductor_vent","count":2}}}

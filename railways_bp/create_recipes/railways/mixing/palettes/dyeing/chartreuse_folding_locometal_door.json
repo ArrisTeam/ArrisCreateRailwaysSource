@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/chartreuse_folding_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/folding_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":20}],"results":[{"item":"railways:chartreuse_folding_locometal_door"}]}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/pink_single_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/single_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":6}],"results":[{"item":"railways:pink_single_pane_locometal_window"}]}

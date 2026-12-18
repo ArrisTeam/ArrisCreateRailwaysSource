@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/scorchia","type":"create:item_application","ingredients":[{"item":"railways:scorchia_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:scorchia_locometal_flywheel"}],"preserveStates":["create:axis"]}

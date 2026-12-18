@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/yellow","type":"create:item_application","ingredients":[{"item":"railways:yellow_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:yellow_locometal_flywheel"}],"preserveStates":["create:axis"]}

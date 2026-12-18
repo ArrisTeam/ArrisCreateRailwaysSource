@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/magenta_from_purple_pink","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":10},{"fluid":"railways:paint","amount":125,"aux":6}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":2}]}

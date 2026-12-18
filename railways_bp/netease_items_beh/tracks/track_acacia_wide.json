@@ -1,0 +1,1 @@
+{"format_version":"1.10","minecraft:item":{"components":{"minecraft:max_stack_size":64},"description":{"category":"railways_tracks","identifier":"railways:track_acacia_wide","register_to_create_menu":true}}}

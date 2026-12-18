@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_green_riveted_locometal_from_green_locometal_pillar"},"tags":["stonecutter"],"ingredients":[{"item":"railways:green_locometal_pillar"}],"result":{"item":"railways:green_riveted_locometal","count":1}}}

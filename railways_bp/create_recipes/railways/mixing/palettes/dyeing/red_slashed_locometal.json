@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/red_slashed_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":14}],"results":[{"item":"railways:red_slashed_locometal"}]}

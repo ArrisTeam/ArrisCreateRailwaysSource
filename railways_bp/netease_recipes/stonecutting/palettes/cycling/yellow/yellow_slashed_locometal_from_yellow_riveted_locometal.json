@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_yellow_slashed_locometal_from_yellow_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:yellow_riveted_locometal"}],"result":{"item":"railways:yellow_slashed_locometal","count":1}}}

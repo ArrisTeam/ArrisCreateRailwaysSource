@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_wooden_headstock_link_and_pin_linkless_from_wooden_headstock_screwlink_coupler"},"tags":["stonecutter"],"ingredients":[{"item":"railways:wooden_headstock_screwlink_coupler"}],"result":{"item":"railways:wooden_headstock_link_and_pin_linkless","count":1}}}

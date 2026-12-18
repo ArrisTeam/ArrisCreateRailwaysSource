@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/light_gray_from_gray_white","type":"create:mixing","ingredients":[],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":7},{"fluid":"railways:paint","amount":125,"aux":0}],"fluidResults":[{"fluid":"railways:paint","amount":250,"aux":8}]}

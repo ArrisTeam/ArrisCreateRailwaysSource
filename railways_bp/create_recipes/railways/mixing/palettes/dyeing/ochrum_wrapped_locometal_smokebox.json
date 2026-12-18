@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/ochrum_wrapped_locometal_smokebox","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_smokebox"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":19}],"results":[{"item":"railways:ochrum_wrapped_locometal_smokebox"}]}

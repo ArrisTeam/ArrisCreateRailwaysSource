@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/limestone_brass_wrapped_locometal_boiler","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_boiler"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":25}],"results":[{"item":"railways:limestone_brass_wrapped_locometal_boiler"}]}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dye/diorite","type":"create:mixing","ingredients":[{"item":"minecraft:diorite"},{"item":"minecraft:clay_ball"}],"fluidIngredients":[{"fluid":"minecraft:water","amount":1000}],"fluidResults":[{"fluid":"railways:paint","amount":1000,"aux":24}],"heatRequirement":"heated"}

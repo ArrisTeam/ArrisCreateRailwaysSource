@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_light_blue_locometal_smokebox_from_light_blue_slashed_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:light_blue_slashed_locometal"}],"result":{"item":"railways:light_blue_locometal_smokebox","count":1}}}

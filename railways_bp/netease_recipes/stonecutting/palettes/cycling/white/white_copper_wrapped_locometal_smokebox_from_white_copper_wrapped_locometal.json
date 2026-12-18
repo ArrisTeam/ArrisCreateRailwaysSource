@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_white_copper_wrapped_locometal_smokebox_from_white_copper_wrapped_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:white_copper_wrapped_locometal"}],"result":{"item":"railways:white_copper_wrapped_locometal_smokebox","count":1}}}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/cyan_hinged_locometal_door","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/hinged_door"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":9}],"results":[{"item":"railways:cyan_hinged_locometal_door"}]}

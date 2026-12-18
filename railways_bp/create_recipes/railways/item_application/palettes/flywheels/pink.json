@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/pink","type":"create:item_application","ingredients":[{"item":"railways:pink_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:pink_locometal_flywheel"}],"preserveStates":["create:axis"]}

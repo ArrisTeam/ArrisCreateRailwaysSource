@@ -1,0 +1,1 @@
+{"id":"railways:mechanical_crafting/orange_locometal_boiler","type":"create:mechanical_crafting","pattern":["  #  "," #u# ","#///#"," #/# ","  #  "],"key":{"#":{"item":"railways:orange_slashed_locometal"},"/":{"item":"minecraft:blaze_rod"},"u":{"item":"minecraft:bucket"}},"result":{"item":"railways:orange_locometal_boiler","count":4}}

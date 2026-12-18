@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/light_blue_locometal_pillar","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/pillar"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":3}],"results":[{"item":"railways:light_blue_locometal_pillar"}]}

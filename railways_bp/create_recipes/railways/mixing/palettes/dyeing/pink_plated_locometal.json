@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/pink_plated_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/plated"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":6}],"results":[{"item":"railways:pink_plated_locometal"}]}

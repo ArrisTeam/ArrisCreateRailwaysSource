@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_palettes_wrapping_tuff_brass_wrapped_locometal"},"tags":["crafting_table"],"pattern":["###","#d#","###"],"key":{"#":{"item":"railways:tuff_slashed_locometal"},"d":{"item":"create:brass_ingot"}},"result":{"item":"railways:tuff_brass_wrapped_locometal","count":8}}}

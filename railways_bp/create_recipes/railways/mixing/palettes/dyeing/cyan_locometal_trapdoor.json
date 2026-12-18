@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/cyan_locometal_trapdoor","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/trapdoor"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":9}],"results":[{"item":"railways:cyan_locometal_trapdoor"}]}

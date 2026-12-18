@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_empty_paint_pitcher"},"tags":["crafting_table"],"pattern":["G G","G G"," G "],"key":{"G":{"item":"minecraft:glass"}},"result":{"item":"railways:empty_paint_pitcher","count":5}}}

@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/turquoise_brass_wrapped_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/brass_wrapped_slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":22}],"results":[{"item":"railways:turquoise_brass_wrapped_locometal"}]}

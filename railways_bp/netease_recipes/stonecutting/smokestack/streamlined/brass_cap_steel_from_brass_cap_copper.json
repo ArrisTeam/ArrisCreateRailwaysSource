@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_smokestack_streamlined_brass_cap_steel_from_smokestack_streamlined_brass_cap_copper"},"tags":["stonecutter"],"ingredients":[{"item":"railways:smokestack_streamlined_brass_cap_copper"}],"result":{"item":"railways:smokestack_streamlined_brass_cap_steel","count":1}}}

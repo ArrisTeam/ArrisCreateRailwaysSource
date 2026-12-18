@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_vermilion_plated_locometal_from_vermilion_riveted_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:vermilion_riveted_locometal"}],"result":{"item":"railways:vermilion_plated_locometal","count":1}}}

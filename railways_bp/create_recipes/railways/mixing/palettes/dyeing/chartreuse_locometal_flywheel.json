@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/chartreuse_locometal_flywheel","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/flywheel"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":20}],"results":[{"item":"railways:chartreuse_locometal_flywheel"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_ochrum_riveted_locometal_from_ochrum_locometal_smokebox"},"tags":["stonecutter"],"ingredients":[{"item":"railways:ochrum_locometal_smokebox"}],"result":{"item":"railways:ochrum_riveted_locometal","count":1}}}

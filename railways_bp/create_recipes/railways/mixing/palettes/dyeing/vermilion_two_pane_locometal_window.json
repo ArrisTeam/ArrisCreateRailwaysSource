@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/vermilion_two_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/two_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":29}],"results":[{"item":"railways:vermilion_two_pane_locometal_window"}]}

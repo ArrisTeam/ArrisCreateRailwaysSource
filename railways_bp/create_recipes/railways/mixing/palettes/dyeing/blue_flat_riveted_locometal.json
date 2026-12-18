@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/blue_flat_riveted_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/flat_riveted"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":11}],"results":[{"item":"railways:blue_flat_riveted_locometal"}]}

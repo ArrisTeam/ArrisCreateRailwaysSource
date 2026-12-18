@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/limestone_copper_wrapped_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/copper_wrapped_slashed"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":25}],"results":[{"item":"railways:limestone_copper_wrapped_locometal"}]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_blue_riveted_locometal_from_blue_locometal_vent"},"tags":["stonecutter"],"ingredients":[{"item":"railways:blue_locometal_vent"}],"result":{"item":"railways:blue_riveted_locometal","count":1}}}

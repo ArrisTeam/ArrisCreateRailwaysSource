@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/pink_locometal_pillar","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/pillar"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":6}],"results":[{"item":"railways:pink_locometal_pillar"}]}

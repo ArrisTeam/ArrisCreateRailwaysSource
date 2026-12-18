@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/blue_plated_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/plated"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":11}],"results":[{"item":"railways:blue_plated_locometal"}]}

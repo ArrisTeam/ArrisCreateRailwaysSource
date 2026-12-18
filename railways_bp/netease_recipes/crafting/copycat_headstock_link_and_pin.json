@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_copycat_headstock_link_and_pin"},"tags":["crafting_table"],"pattern":[" # ","___"],"key":{"#":{"tag":"railways:deco_couplers"},"_":{"item":"create:copycat_panel"}},"result":{"item":"railways:copycat_headstock_link_and_pin","count":1}}}

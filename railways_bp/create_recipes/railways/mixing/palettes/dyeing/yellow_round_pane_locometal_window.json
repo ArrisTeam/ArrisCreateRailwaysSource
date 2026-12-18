@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/yellow_round_pane_locometal_window","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/round_pane_window"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":4}],"results":[{"item":"railways:yellow_round_pane_locometal_window"}]}

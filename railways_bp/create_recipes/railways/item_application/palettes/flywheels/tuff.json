@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/tuff","type":"create:item_application","ingredients":[{"item":"railways:tuff_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:tuff_locometal_flywheel"}],"preserveStates":["create:axis"]}

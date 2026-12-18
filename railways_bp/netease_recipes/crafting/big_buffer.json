@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shaped":{"description":{"identifier":"railways:crafting_big_buffer"},"tags":["crafting_table"],"pattern":["#I_"],"key":{"#":{"item":"create:industrial_iron_block"},"I":{"item":"railways:small_buffer"},"_":{"item":"create:iron_sheet"}},"result":{"item":"railways:big_buffer","count":4}}}

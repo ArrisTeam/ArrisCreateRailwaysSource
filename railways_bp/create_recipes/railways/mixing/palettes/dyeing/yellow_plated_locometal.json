@@ -1,0 +1,1 @@
+{"id":"railways:mixing/palettes/dyeing/yellow_plated_locometal","type":"create:mixing","ingredients":[{"tag":"railways:palettes/dye_groups/plated"}],"fluidIngredients":[{"fluid":"railways:paint","amount":125,"aux":4}],"results":[{"item":"railways:yellow_plated_locometal"}]}

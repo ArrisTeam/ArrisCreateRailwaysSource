@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:portable_fuel_interface"},"tags":["crafting_table"],"ingredients":[{"item":"create:railway_casing"},{"item":"create:chute"}],"result":{"item":"railways:portable_fuel_interface","count":1}}}

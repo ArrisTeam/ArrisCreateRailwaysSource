@@ -1,0 +1,1 @@
+{"id":"railways:item_application/palettes/flywheels/chartreuse","type":"create:item_application","ingredients":[{"item":"railways:chartreuse_riveted_locometal"},{"item":"create:flywheel"}],"results":[{"item":"railways:chartreuse_locometal_flywheel"}],"preserveStates":["create:axis"]}

@@ -1,0 +1,1 @@
+{"format_version":"1.12","minecraft:recipe_shapeless":{"description":{"identifier":"railways:cycling_diorite_slashed_locometal_from_diorite_plated_locometal"},"tags":["stonecutter"],"ingredients":[{"item":"railways:diorite_plated_locometal"}],"result":{"item":"railways:diorite_slashed_locometal","count":1}}}
