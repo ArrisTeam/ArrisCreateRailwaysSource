@@ -9,12 +9,13 @@ from ..CreateSDK.ServerWorldAccess import ServerWorld
 from ..CreateSDK.TrackCouplers import (AXES, EMPTY, MANAGER, DisplaySource, EdgePointType, SingleBlockEntityEdgePoint,
                                        _TrackTargetPlacement, addCoexistingType, addOccupiedType, addStraightOnlyType,
                                        combineTrains, createEdgePoint, findPoint, forget, getShapeAt, globalTargetPos,
-                                       locate, notifyTrains, splitTrain, text, toText)
+                                       notifyTrains, splitTrain, text, toText)
 from ..CreateSDK.TrackTargets import TARGETING_ITEMS
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Handcars, TrackCouplers
 from ..Shared.TrackCouplerEcs import COMPONENT, SECONDARY, registerBlocks, registerValueBoxes
 from .Configs import option
+from .NeighborPower import SLOW_TICKS, NeighborPower
 
 compFactory = serverApi.GetEngineCompFactory()
 WRENCH = "create:wrench"
@@ -23,8 +24,7 @@ SYSTEM_PRIORITY = 41
 LAZY_TICKS = 10
 OK_EVERY = 6
 REDSTONE_TICKS = 2
-AIR = "minecraft:air"
-_OFFSETS = ((0, 1, 0), (0, -1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
+_neighbors = NeighborPower()
 
 
 class RailwaysTrackCoupler(SingleBlockEntityEdgePoint):
@@ -172,6 +172,15 @@ def ensureSecondary(entity):
     return point
 
 
+def _edgeOf(point):
+    edgeLocation = point.edgeLocation
+    graph = MANAGER.getGraph(edgeLocation[0]) if edgeLocation else None
+    if graph is None:
+        return None, None
+    edge = graph.getConnection(graph.locateNode(edgeLocation[0]), graph.locateNode(edgeLocation[1]))
+    return graph, edgeLocation if edge is not None else None
+
+
 def pointsCheck(entity, primaryPoint, secondaryPoint):
     primary = entity.getComponent(TARGET_COMPONENT)
     secondary = entity.getComponent(SECONDARY)
@@ -180,15 +189,12 @@ def pointsCheck(entity, primaryPoint, secondaryPoint):
         return False, TrackCouplers.PROBLEM_SHAPES
     if primaryPoint is None or secondaryPoint is None:
         return False, TrackCouplers.PROBLEM_MISSING
-    locations = []
-    for comp in (primary, secondary):
-        loc = locate(MANAGER, entity.dimensionId, globalTargetPos(entity, comp), bool(comp.targetDirection), None)
-        if loc is None:
-            return False, TrackCouplers.PROBLEM_NO_GRAPH
-        locations.append(loc)
-    if locations[0].graph is not locations[1].graph:
+    located = [_edgeOf(point) for point in (primaryPoint, secondaryPoint)]
+    graphs, edges = [row[0] for row in located], [row[1] for row in located]
+    if graphs[0] is None or graphs[1] is None:
+        return False, TrackCouplers.PROBLEM_NO_GRAPH
+    if graphs[0] is not graphs[1]:
         return False, TrackCouplers.PROBLEM_GRAPHS
-    edges = [getattr(loc, "edge", None) for loc in locations]
     if edges[0] is None or edges[1] is None:
         return False, TrackCouplers.PROBLEM_NO_EDGE
     if option("strictCoupler") and not TrackCouplers.sharesNode(edges[0], edges[1]):
@@ -246,18 +252,6 @@ def operate(entity):
                       spacing)
 
 
-def _powered(pos, dimensionId):
-    redstone = compFactory.CreateRedStone(levelId)
-    blockInfo = compFactory.CreateBlockInfo(levelId)
-    for dx, dy, dz in _OFFSETS:
-        neighbor = (pos[0] + dx, pos[1] + dy, pos[2] + dz)
-        if (blockInfo.GetBlockNew(neighbor, dimensionId) or {}).get("name") == AIR:
-            continue
-        if int(redstone.GetStrength(neighbor, dimensionId) or 0) > 0:
-            return True
-    return False
-
-
 def _mode(entity):
     states = compFactory.CreateBlockState(levelId).GetBlockStates(tuple(int(v) for v in entity.blockPos),
                                                                   entity.dimensionId) or {}
@@ -298,6 +292,7 @@ class RailwaysTrackCouplerSystem(System):
     def __init__(self, world):
         super(RailwaysTrackCouplerSystem, self).__init__(world)
         self._tick = 0
+        self._seen = set()
 
     def update(self, dt=0):
         self._tick += 1
@@ -313,7 +308,9 @@ class RailwaysTrackCouplerSystem(System):
         ensureSecondary(entity)
         if phase % REDSTONE_TICKS:
             return
-        powered = _powered(tuple(int(v) for v in entity.blockPos), entity.dimensionId)
+        recheck = phase % SLOW_TICKS == 0 or entity.id not in self._seen
+        self._seen.add(entity.id)
+        powered = any(_neighbors.read(entity.id, tuple(int(v) for v in entity.blockPos), entity.dimensionId, recheck))
         if powered == bool(comp.powered):
             return
         comp.powered = powered
@@ -322,6 +319,8 @@ class RailwaysTrackCouplerSystem(System):
 
     def onEntityRemoved(self, entity):
         super(RailwaysTrackCouplerSystem, self).onEntityRemoved(entity)
+        self._seen.discard(entity.id)
+        _neighbors.forget(entity.id)
         point = _secondaryOf(entity)
         if point is not None:
             point.blockEntityRemoved(tuple(entity.blockPos), False)

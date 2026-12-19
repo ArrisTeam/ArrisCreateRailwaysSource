@@ -12,6 +12,7 @@ WOODEN_HEADSTOCKS = tuple("railways:wooden_" + style for style in HEADSTOCK_STYL
 HEADSTOCKS = frozenset(WOODEN_HEADSTOCKS)
 ALL = frozenset((BIG_BUFFER, SMALL_BUFFER) + COUPLERS + WOODEN_HEADSTOCKS)
 DYEABLE = ALL - {WOODEN_HEADSTOCKS[0]}
+PACKED_COLOR_BLOCKS = DYEABLE & HEADSTOCKS
 COPYCAT_HEADSTOCKS = tuple("railways:copycat_" + style for style in HEADSTOCK_STYLES)
 COPYCAT_SLOT_COUNT = 64
 _COPYCATS = frozenset(COPYCAT_HEADSTOCKS)
@@ -33,6 +34,29 @@ WRENCH = "create:wrench"
 PLANKS = ("spruce", "oak", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped",
           "pale_oak")
 PLANKS_ITEMS = dict(("minecraft:%s_planks" % name, name) for name in PLANKS)
+_PACKED_VALUES = 9
+_PACKED_OFFSET = _PACKED_VALUES - 1
+
+
+def colorValues(blockName):
+    return list(range(_PACKED_VALUES if blockName in PACKED_COLOR_BLOCKS else len(DYE_COLORS)))
+
+
+def colorOf(blockName, states):
+    value = int(states.get(STATE_COLOR) or 0)
+    if states.get(STATE_DYED):
+        return value
+    if blockName in PACKED_COLOR_BLOCKS and 0 < value < _PACKED_OFFSET:
+        return value + _PACKED_OFFSET
+    return -1
+
+
+def colorStates(blockName, color):
+    if color < 0:
+        return {STATE_DYED: False, STATE_COLOR: 0}
+    if blockName in PACKED_COLOR_BLOCKS and color >= _PACKED_VALUES:
+        return {STATE_DYED: False, STATE_COLOR: color - _PACKED_OFFSET}
+    return {STATE_DYED: True, STATE_COLOR: color}
 
 
 def copycatSlotName(base, slot):
@@ -80,12 +104,12 @@ def useChange(blockName, itemName, states):
     if planks is not None and states.get(STATE_PLANKS, PLANKS[0]) != planks:
         return {STATE_PLANKS: planks}
     color = DYES.get(itemName) if blockName in DYEABLE else None
-    if color is None or (states.get(STATE_DYED) and states.get(STATE_COLOR) == color):
+    if color is None or colorOf(blockName, states) == color:
         return None
-    return {STATE_DYED: True, STATE_COLOR: color}
+    return colorStates(blockName, color)
 
 
-def effectBlockOf(change):
+def effectBlockOf(blockName, change):
     if STATE_PLANKS in change:
         return "minecraft:%s_planks" % change[STATE_PLANKS]
-    return "minecraft:%s_wool" % DYE_COLORS[change[STATE_COLOR]]
+    return "minecraft:%s_wool" % DYE_COLORS[colorOf(blockName, change)]

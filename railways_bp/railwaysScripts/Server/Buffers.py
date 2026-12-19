@@ -48,7 +48,7 @@ def _onUse(ctx):
     change = Buffers.useChange(ctx.blockName, ctx.handItemName or "", blockState.GetBlockStates(pos, dimensionId) or {})
     if change is None or not blockState.SetBlockStates(pos, change, dimensionId):
         return None
-    playBlockDestroyEffect(pos, Buffers.effectBlockOf(change), 0, dimensionId)
+    playBlockDestroyEffect(pos, Buffers.effectBlockOf(ctx.blockName, change), 0, dimensionId)
     return True
 
 

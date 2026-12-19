@@ -13,6 +13,7 @@ from ..Shared import Switches
 from ..Shared.SwitchEcs import COMPONENT, EXIT_BITS, registerBlocks
 from .Configs import option
 from .EventListen import listenServerEvent
+from .NeighborPower import SLOW_TICKS, NeighborPower
 
 compFactory = serverApi.GetEngineCompFactory()
 WRENCH = "create:wrench"
@@ -20,13 +21,12 @@ ARROW = "minecraft:arrow"
 TARGET_COMPONENT = "TrackTargetComponent"
 UPDATE_TICKS = 10
 REDSTONE_TICKS = 2
-AIR = "minecraft:air"
 SYSTEM_PRIORITY = 41
 USE_COOLDOWN = 0.25
-_OFFSETS = ((0, 1, 0), (0, -1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
 _HORIZONTAL = {"south": 0, "west": 1, "north": 2, "east": 3}
 _HORIZONTAL_INDEX = {0: 3, 1: 4, 2: 2, 3: 5}
 MESSAGES = Switches.AUTO_MODE_TEXTS
+_neighbors = NeighborPower()
 
 
 def _distSq(a, b):
@@ -207,22 +207,9 @@ def _relativeIndex(facing, direction):
     return _HORIZONTAL_INDEX[(direction + _HORIZONTAL.get(facing, 0)) % 4]
 
 
-def _powered(pos, dimensionId):
-    redstone = compFactory.CreateRedStone(levelId)
-    blockInfo = compFactory.CreateBlockInfo(levelId)
-    out = []
-    for dx, dy, dz in _OFFSETS:
-        neighbor = (pos[0] + dx, pos[1] + dy, pos[2] + dz)
-        if (blockInfo.GetBlockNew(neighbor, dimensionId) or {}).get("name") == AIR:
-            out.append(False)
-        else:
-            out.append(int(redstone.GetStrength(neighbor, dimensionId) or 0) > 0)
-    return out
-
-
-def checkRedstoneInputs(entity, comp, point):
+def checkRedstoneInputs(entity, comp, point, recheck=True):
     pos = tuple(int(v) for v in entity.blockPos)
-    powered = _powered(pos, entity.dimensionId)
+    powered = _neighbors.read(entity.id, pos, entity.dimensionId, recheck)
     previous = int(comp.power or 0)
     power = sum(1 << i for i, on in enumerate(powered) if on)
     if power != previous:
@@ -272,7 +259,7 @@ class RailwaysSwitchSystem(System):
             if facing and comp.facing != facing:
                 comp.facing = facing
         if first or phase % REDSTONE_TICKS == 0:
-            checkRedstoneInputs(entity, comp, point)
+            checkRedstoneInputs(entity, comp, point, first or (self._tick + hash(entity.id)) % SLOW_TICKS == 0)
         if point is None:
             if comp.state != Switches.NORMAL:
                 comp.state = Switches.NORMAL
@@ -294,6 +281,7 @@ class RailwaysSwitchSystem(System):
     def onEntityRemoved(self, entity):
         super(RailwaysSwitchSystem, self).onEntityRemoved(entity)
         self._seen.discard(entity.id)
+        _neighbors.forget(entity.id)
         graph = self._graphs.pop(entity.id, None)
         point = _switchOf(entity)
         if graph is not None and point is not None:

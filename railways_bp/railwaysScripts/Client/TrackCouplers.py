@@ -13,7 +13,7 @@ compFactory = clientApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 547
 OVERLAY_ENTITY = "railways:coupler_overlay"
 TARGET_COMPONENT = "TrackTargetComponent"
-_VARS = ("query.mod.tot", "query.mod.tos", "query.mod.toy", "query.mod.tox", "query.mod.toz", "query.mod.cpo")
+_VARS = ("query.mod.toy", "query.mod.tox", "query.mod.toz", "query.mod.cpo")
 
 
 def registerTrackCouplersClient(ctx):
@@ -88,8 +88,6 @@ def _spawn(pose, overlay):
 
 
 def _push(query, pose, overlay):
-    query.Set("query.mod.tot", 0.0)
-    query.Set("query.mod.tos", 1.0)
     query.Set("query.mod.toy", float(pose[1]))
     query.Set("query.mod.tox", float(pose[2]))
     query.Set("query.mod.toz", float(pose[3]))

@@ -29,6 +29,10 @@ GAUGE_MATERIALS = tuple(gaugeMaterial(base, gauge) for gauge, _trackType in GAUG
 ALL_MATERIALS = MATERIALS + (PHANTOM,) + GAUGE_MATERIALS
 
 
+TEXTURE_GROUPS = (("standard", MATERIALS + (PHANTOM,)),) + tuple(
+    (gauge, tuple(gaugeMaterial(base, gauge) for base in GAUGE_BASES)) for gauge, _trackType in GAUGES)
+
+
 def gaugeOf(name):
     for gauge, _trackType in GAUGES:
         suffix = "_" + gauge
@@ -58,26 +62,36 @@ def incompleteOf(name):
     return "railways:track_incomplete_" + name
 
 
+def textureGroupOf(name):
+    for group, names in TEXTURE_GROUPS:
+        if name in names:
+            return group, names.index(name)
+    return name, None
+
+
 def visualEntityOf(name):
-    return "railways:track_visual_" + name
+    return "railways:track_visual_" + textureGroupOf(name)[0]
 
 
 def curveEntityOf(name):
-    return "railways:track_curve_" + name
+    return "railways:track_curve_" + textureGroupOf(name)[0]
 
 
 def registerTracks(ctx):
-    from ..CreateSDK.TrackMaterialFamily import addMaterial, addTrackType
+    from ..CreateSDK.TrackMaterialFamily import addMaterial, addTrackType, textureIndexOf
+
+    def add(name, **options):
+        if textureIndexOf:
+            options["textureIndex"] = textureGroupOf(name)[1]
+        addMaterial(materialOf(name), blockOf(name), itemOf(name), visualEntityOf(name), curveEntityOf(name), **options)
+
     for trackType, gauge, curveScale, universal in TRACK_TYPES:
         addTrackType(trackType, gauge, curveScale, universal=universal)
     for name in MATERIALS:
-        addMaterial(materialOf(name), blockOf(name), itemOf(name), visualEntityOf(name), curveEntityOf(name))
-    addMaterial(materialOf(PHANTOM), blockOf(PHANTOM), itemOf(PHANTOM), visualEntityOf(PHANTOM), curveEntityOf(PHANTOM),
-                trackType=UNIVERSAL_TRACK, revealedBy=(itemOf(PHANTOM),))
+        add(name)
+    add(PHANTOM, trackType=UNIVERSAL_TRACK, revealedBy=(itemOf(PHANTOM),))
     for name in GAUGE_MATERIALS:
-        addMaterial(materialOf(name), blockOf(name), itemOf(name), visualEntityOf(name), curveEntityOf(name),
-                    trackType=trackTypeOf(name))
+        add(name, trackType=trackTypeOf(name))
     addTrackType(MONORAIL_TRACK, MONORAIL_GAUGE, 1.0, universal=False, overlayLift=MONORAIL_OVERLAY_LIFT,
                  outline=MONORAIL_OUTLINE)
-    addMaterial(materialOf(MONORAIL), blockOf(MONORAIL), itemOf(MONORAIL), visualEntityOf(MONORAIL), curveEntityOf(MONORAIL),
-                trackType=MONORAIL_TRACK)
+    add(MONORAIL, trackType=MONORAIL_TRACK)
