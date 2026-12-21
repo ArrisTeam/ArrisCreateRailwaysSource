@@ -1,0 +1,8 @@
+{
+    "materials": {
+        "version": "1.0.0",
+        "railways_track:entity_alphatest": {
+            "vertexShader": "shaders/glsl/railways_track_vertex.glsl"
+        }
+    }
+}

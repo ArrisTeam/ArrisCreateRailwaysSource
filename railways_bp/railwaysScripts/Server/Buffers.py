@@ -29,7 +29,7 @@ class RailwaysBufferPlacement(PlacementRules):
 
 def registerBuffers(ctx):
     for base in Buffers.COPYCAT_HEADSTOCKS:
-        addShape(base)
+        addShape(base, states=Buffers.COPYCAT_SHAPE_STATES)
     for name in sorted(Buffers.PLACED):
         type("RailwaysBufferPlacement_" + name.split(":", 1)[1], (RailwaysBufferPlacement,), {"BLOCK_ID": name})
     _registerHandler(0, _isBufferUse, _onUse, True)

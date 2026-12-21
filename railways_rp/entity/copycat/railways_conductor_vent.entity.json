@@ -1,0 +1,1 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"railways:conductor_vent","materials":{"default":"arris_copycat","blend":"arris_copycat_blend"},"textures":{"default":"atlas.terrain"},"geometry":{"g0":"geometry.copycat.railways.conductor_vent.0"},"render_controllers":["controller.render.copycat.railways.conductor_vent"]}}}

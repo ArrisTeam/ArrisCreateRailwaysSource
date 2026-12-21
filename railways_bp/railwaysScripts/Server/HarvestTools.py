@@ -3,7 +3,7 @@
 from ..CreateSDK.HarvestToolCheck import _isHarvestTool
 from ..QuModLibs.Server import serverApi
 from ..Shared import ConductorVents, Flywheels, TrackBuffers
-from ..Shared.Buffers import PICKAXE_OR_AXE, copycatBaseOf
+from ..Shared.Buffers import PICKAXE_OR_AXE
 from .EventListen import listenServerEvent
 
 compFactory = serverApi.GetEngineCompFactory()
@@ -11,7 +11,7 @@ compFactory = serverApi.GetEngineCompFactory()
 
 def _onTryDestroy(args):
     name = args.get("fullName", "")
-    if args.get("cancel") or (copycatBaseOf(name) not in PICKAXE_OR_AXE and not Flywheels.isFlywheel(name)
+    if args.get("cancel") or (name not in PICKAXE_OR_AXE and not Flywheels.isFlywheel(name)
                               and name not in TrackBuffers.STYLES and not ConductorVents.isVent(name)):
         return
     playerId = args.get("playerId")

@@ -5,4 +5,4 @@ from ..Shared import ConductorVents
 
 
 def registerConductorVentsClient(ctx):
-    addShape(ConductorVents.VENT)
+    addShape(ConductorVents.VENT, states=ConductorVents.SHAPE_STATES)

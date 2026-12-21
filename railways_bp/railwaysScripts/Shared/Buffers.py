@@ -14,7 +14,6 @@ ALL = frozenset((BIG_BUFFER, SMALL_BUFFER) + COUPLERS + WOODEN_HEADSTOCKS)
 DYEABLE = ALL - {WOODEN_HEADSTOCKS[0]}
 PACKED_COLOR_BLOCKS = DYEABLE & HEADSTOCKS
 COPYCAT_HEADSTOCKS = tuple("railways:copycat_" + style for style in HEADSTOCK_STYLES)
-COPYCAT_SLOT_COUNT = 64
 _COPYCATS = frozenset(COPYCAT_HEADSTOCKS)
 UPSIDE_DOWN_BLOCKS = HEADSTOCKS | _COPYCATS
 PLACED = ALL | _COPYCATS
@@ -26,6 +25,7 @@ STATE_DYED = "railways:dyed"
 STATE_COLOR = "railways:color"
 STATE_PLANKS = "railways:planks"
 HORIZONTAL = ("north", "south", "west", "east")
+COPYCAT_SHAPE_STATES = ((STATE_UPSIDE_DOWN, (False, True)), (STATE_FACING, HORIZONTAL))
 FACE_NAMES = ("down", "up", "north", "south", "west", "east")
 _OPPOSITE = {"north": "south", "south": "north", "west": "east", "east": "west"}
 _CLOCKWISE = {"north": "east", "east": "south", "south": "west", "west": "north"}
@@ -57,15 +57,6 @@ def colorStates(blockName, color):
     if blockName in PACKED_COLOR_BLOCKS and color >= _PACKED_VALUES:
         return {STATE_DYED: False, STATE_COLOR: color - _PACKED_OFFSET}
     return {STATE_DYED: True, STATE_COLOR: color}
-
-
-def copycatSlotName(base, slot):
-    return "%s_s%d" % (base, slot)
-
-
-def copycatBaseOf(blockName):
-    base, sep, slot = blockName.rpartition("_s")
-    return base if sep and slot.isdigit() and base in _COPYCATS else blockName
 
 
 def wrenchChange(blockName, states, face):

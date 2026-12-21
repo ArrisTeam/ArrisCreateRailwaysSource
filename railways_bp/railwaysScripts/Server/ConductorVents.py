@@ -16,7 +16,7 @@ _cooldowns = {}
 
 
 def registerConductorVents(ctx):
-    addShape(ConductorVents.VENT)
+    addShape(ConductorVents.VENT, states=ConductorVents.SHAPE_STATES)
     _registerHandler(USE_PRIORITY, _isDisguisedUse, _disguisedUse)
     registerSystem("ServerWorld", priority=SYSTEM_PRIORITY)(RailwaysConductorVentSystem)
 

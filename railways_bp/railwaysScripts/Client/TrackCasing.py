@@ -24,6 +24,7 @@ TILE_VARIANTS = tuple("%s_%s%s" % (kind, "thick" if thick else "flat", "_" + gau
                           for thick in (False, True)))
 _cells = {}
 _curves = {}
+_registered = set()
 
 
 def registerTrackCasingClient(ctx):
@@ -91,7 +92,9 @@ def _spawn(entityType, pos, variables):
         model.SetEntityShadowShow(False)
     query = compFactory.CreateQueryVariable(eid)
     for name, value in variables:
-        query.Register(name, 0.0)
+        if name not in _registered:
+            _registered.add(name)
+            query.Register(name, 0.0)
         query.Set(name, float(value))
     return eid
 

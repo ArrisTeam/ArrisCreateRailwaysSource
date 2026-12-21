@@ -4,7 +4,8 @@ from .Conductors import CAPS
 
 NAMESPACE = "railways"
 VENT = NAMESPACE + ":conductor_vent"
-SLOT_COUNT = 64
+VENTS = frozenset((VENT,))
+SHAPE_STATES = ()
 MAX_LENGTH = 64
 COOLDOWN = 20
 AIR = "minecraft:air"
@@ -13,13 +14,6 @@ DISGUISE_PREFIX = "[sus]"
 DIRECTIONS = ((0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
 NORTH = (0, 0, -1)
 FACE_NORMALS = dict(enumerate(DIRECTIONS))
-
-
-def slotName(slot):
-    return "%s_s%d" % (VENT, slot)
-
-
-VENTS = frozenset([VENT] + [slotName(slot) for slot in range(SLOT_COUNT)])
 
 
 def isVent(blockName):
