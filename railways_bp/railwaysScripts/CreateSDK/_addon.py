@@ -4,7 +4,7 @@ ADDON_TAG = "railways"
 ADDON_NAME = "机械动力：汽鸣铁道"
 REQUIRES_HOST = True
 
-BUILT_AGAINST = (1, 0, 77)
+BUILT_AGAINST = (1, 0, 78)
 API_VERSION = 3
 
 SERVER_CAPABILITIES = frozenset([

@@ -3,11 +3,11 @@
   "header": {
     "name": "机械动力：汽鸣铁道 前置 资源",
     "description": "机械动力：汽鸣铁道 前置资源包（全部内容）。移植自 The Railways Team 的 JE 模组 Create: Steam 'n' Rails（github.com/Layers-of-Railways/Railway）：扩展机械动力的列车与蒸汽系统，加入多种材质与轨距的轨道、转向架、臂板信号机与列车员。按 GNU LGPL-3.0（或更新版本）授权，不提供任何担保。",
-    "uuid": "ef82c6ef-ecd4-4173-9588-55fd7ee63555",
+    "uuid": "454eb91c-f883-4699-8962-77eb647d06c1",
     "version": [
       1,
       0,
-      77
+      78
     ],
     "min_engine_version": [
       1,
@@ -19,11 +19,11 @@
     {
       "type": "resources",
       "description": "",
-      "uuid": "8b076474-8d22-448b-9dc5-151297fb88ad",
+      "uuid": "33919d89-20f4-46dd-9d69-5487e5decc5d",
       "version": [
         1,
         0,
-        77
+        78
       ]
     }
   ]
