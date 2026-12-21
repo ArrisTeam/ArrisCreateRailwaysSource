@@ -14,7 +14,7 @@ from ..Shared import TrackCasing
 from .Configs import option
 
 compFactory = serverApi.GetEngineCompFactory()
-COLLISION = "railways:casing_collision"
+COLLISION = TrackCasing.COLLISION
 _AIR = {"name": "minecraft:air", "aux": 0}
 _CREATIVE, _ADVENTURE = 1, 2
 _CARRIED = serverApi.GetMinecraftEnum().ItemPosType.CARRIED

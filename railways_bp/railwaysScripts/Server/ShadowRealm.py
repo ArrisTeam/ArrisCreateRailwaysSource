@@ -17,11 +17,11 @@ def registerShadowRealm(ctx):
 
 
 def _store():
-    return dict(compFactory.CreateExtraData(levelId).GetExtraData(ShadowRealm.STORE_KEY) or {})
+    return ShadowRealm.readStore(compFactory.CreateExtraData(levelId).GetExtraData(ShadowRealm.STORE_KEY))
 
 
 def _save(store):
-    compFactory.CreateExtraData(levelId).SetExtraData(ShadowRealm.STORE_KEY, store, True)
+    return bool(compFactory.CreateExtraData(levelId).SetExtraData(ShadowRealm.STORE_KEY, ShadowRealm.writeStore(store), True))
 
 
 def command(params, origin):
@@ -52,7 +52,8 @@ def banish(trainText, keyText):
     train.navigation.cancelNavigation()
     train.speed = 0.0
     store[key] = ShadowRealm.entryOf(train, name)
-    _save(store)
+    if not _save(store):
+        return Commands.text("shadow.not_saved", name), True
     MANAGER.removeTrain(train.id)
     return Commands.text("shadow.banished", name), False
 

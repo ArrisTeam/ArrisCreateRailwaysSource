@@ -90,18 +90,18 @@ def _deny(playerId, text, pos, dimensionId):
 
 
 def _placeOther(playerId, dimensionId, pos, block, aux):
+    itemComp = compFactory.CreateItem(playerId) if playerId and \
+        compFactory.CreateGame(levelId).GetPlayerGameType(playerId) != _CREATIVE else None
+    slot = itemComp.GetSelectSlotId() if itemComp is not None else 0
+    held = itemComp.GetPlayerItem(serverApi.GetMinecraftEnum().ItemPosType.INVENTORY, slot) if itemComp is not None else None
+    paid = itemComp is None or bool(held and held.get("newItemName") == TrackBuffers.STANDARD and held.get("count", 0) > 0)
     blockInfo = compFactory.CreateBlockInfo(levelId)
     current = blockInfo.GetBlockNew(pos, dimensionId) or {}
-    if current.get("name", "minecraft:air") not in ("minecraft:air", "") or \
+    if not paid or current.get("name", "minecraft:air") not in ("minecraft:air", "") or \
             not blockInfo.SetBlockNew(pos, {"name": block, "aux": aux}, 0, dimensionId):
         _pending.pop((dimensionId, pos), None)
         return
-    if not playerId or compFactory.CreateGame(levelId).GetPlayerGameType(playerId) == _CREATIVE:
-        return
-    itemComp = compFactory.CreateItem(playerId)
-    slot = itemComp.GetSelectSlotId()
-    held = itemComp.GetPlayerItem(serverApi.GetMinecraftEnum().ItemPosType.INVENTORY, slot)
-    if held and held.get("newItemName") == TrackBuffers.STANDARD and held.get("count", 0) > 0:
+    if itemComp is not None:
         itemComp.SetInvItemNum(slot, held["count"] - 1)
 
 

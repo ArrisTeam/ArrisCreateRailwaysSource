@@ -9,6 +9,8 @@ STEPS = [
     ("repainting", "Server.Repainting:registerRepainting", None),
     ("buffers", "Server.Buffers:registerBuffers", None),
     ("harvest_tools", "Server.HarvestTools:registerHarvestTools", None),
+    ("silk_touch", "Server.SilkTouch:registerSilkTouch", None),
+    ("schematic_rules", "Server.SchematicRules:registerSchematicRules", None),
     ("minecarts", "Server.Minecarts:registerMinecarts", None),
     ("semaphores", "Server.Semaphores:registerSemaphores", None),
     ("nixie_signals", "Server.NixieSignals:registerNixieSignals", None),

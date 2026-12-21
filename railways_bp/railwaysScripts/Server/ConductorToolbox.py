@@ -4,7 +4,7 @@ import random
 
 from ..ArrisKit.Server.PlayerItems import giveItemToPlayer
 from ..CreateSDK.ConductorToolbox import (ENTITY_TOOLBOX_SCREEN, addSeatItemHandler, dismount, forget, get, isShifting,
-                                          itemOf, linkedPlayersOf, mount, openCountOf, openListeners, restore, uidOf)
+                                          linkedPlayersOf, mount, openCountOf, openListeners, restore, uidOf)
 from ..CreateSDK.Ecs import System, registerSystem
 from ..QuModLibs.Server import levelId, serverApi
 from ..QuModLibs.Systems.Loader.Server import LoaderSystem
@@ -15,12 +15,10 @@ from .EventListen import listenServerEvent
 
 compFactory = serverApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 547
-GRACE_TICKS = 40
 PATH_ITERATIONS = 200
 _SPECTATOR = 6
 
-_lastSeen = {}
-_pending = {}
+_carriers = set()
 _targets = {}
 _tick = [0]
 
@@ -43,16 +41,9 @@ def carrying(entityId):
 
 
 def _restore(entityId):
-    _pending.pop(entityId, None)
     if restore(entityId) is None and jobOf(entityId) == Conductors.JOB_TOOLBOX_CARRIER:
         setJob(entityId, Conductors.JOB_REDSTONE_OPERATOR)
     _syncLook(entityId)
-
-
-def _noteCarrier(entityId):
-    foot = _foot(entityId)
-    if foot:
-        _lastSeen[entityId] = (tuple(foot), _dimension(entityId))
 
 
 def _syncLook(entityId):
@@ -61,9 +52,9 @@ def _syncLook(entityId):
     attrs.SetAttr(ConductorToolbox.ATTR_COLOR, ConductorToolbox.colorOf(held.block) if held is not None else -1)
     attrs.SetAttr(ConductorToolbox.ATTR_OPEN, openCountOf(entityId) if held is not None else 0)
     if held is not None:
-        _noteCarrier(entityId)
+        _carriers.add(entityId)
     else:
-        _lastSeen.pop(entityId, None)
+        _carriers.discard(entityId)
 
 
 def _onOpenCount(entityId, uid, count):
@@ -155,34 +146,18 @@ def _onDie(args):
     foot, dimensionId = _foot(entityId), _dimension(entityId)
     toolbox = dismount(entityId)
     _targets.pop(entityId, None)
-    _lastSeen.pop(entityId, None)
+    _carriers.discard(entityId)
     if toolbox is not None and foot and _mobLoot():
         _spawn(toolbox, foot, dimensionId)
 
 
 def _onRemoved(args):
     entityId = args.get("id")
-    if entityId not in _lastSeen or uidOf(entityId) is None:
+    if entityId not in _carriers:
         return
-    toolbox = itemOf(entityId)
-    foot = _foot(entityId)
-    seen = (tuple(foot), _dimension(entityId)) if foot else _lastSeen[entityId]
-    del _lastSeen[entityId]
-    forget(entityId)
+    _carriers.discard(entityId)
     _targets.pop(entityId, None)
-    if toolbox is not None:
-        _pending[entityId] = (toolbox, seen[0], seen[1], _tick[0] + GRACE_TICKS)
-
-
-def _settlePending():
-    for entityId, (toolbox, pos, dimensionId, due) in list(_pending.items()):
-        if compFactory.CreateGame(levelId).IsEntityAlive(entityId):
-            del _pending[entityId]
-        elif _tick[0] >= due:
-            del _pending[entityId]
-            block = tuple(int(v // 1) for v in pos)
-            if compFactory.CreateChunkSource(levelId).CheckChunkState(dimensionId, block):
-                _spawn(toolbox, pos, dimensionId)
+    forget(entityId)
 
 
 def _pickTarget(entityId, dimensionId):
@@ -229,17 +204,13 @@ class RailwaysConductorToolboxSystem(System):
 
     def update(self, dt=0):
         _tick[0] += 1
-        if _pending:
-            _settlePending()
         if _tick[0] % ConductorToolbox.FOLLOW_INTERVAL:
             return
-        for entityId in list(_lastSeen):
+        for entityId in list(_carriers):
             if uidOf(entityId) is None:
-                del _lastSeen[entityId]
+                _carriers.discard(entityId)
                 continue
             foot = _foot(entityId)
             if not foot:
                 continue
-            dimensionId = _dimension(entityId)
-            _lastSeen[entityId] = (tuple(foot), dimensionId)
-            follow(entityId, foot, dimensionId)
+            follow(entityId, foot, _dimension(entityId))

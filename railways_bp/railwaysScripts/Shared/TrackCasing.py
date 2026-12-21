@@ -5,6 +5,7 @@ from .Tracks import MONORAIL_TRACK, NARROW_GAUGE, WIDE_GAUGE
 
 SNOW = "minecraft:snow_layer"
 MOSS = "minecraft:moss_carpet"
+COLLISION = "railways:casing_collision"
 STANDARD, WIDE, NARROW = "standard", "wide", "narrow"
 ASCENDING = ("an", "as", "ae", "aw")
 _X_LIKE = ("xo", "te", "tw")

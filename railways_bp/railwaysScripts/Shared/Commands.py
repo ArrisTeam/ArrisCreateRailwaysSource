@@ -30,6 +30,7 @@ TEXTS = {
     "shadow.bad_key": "暗影名「%s」不合规：写成 命名空间:路径，只用小写字母、数字、下划线、点、横线（路径另可 /）",
     "shadow.duplicate": "暗影名「%s」已经有列车在用",
     "shadow.banished": "列车「%s」已被驱逐到暗影领域",
+    "shadow.not_saved": "列车「%s」存不进世界数据，留在原处",
     "shadow.missing": "没有暗影名为「%s」的列车",
     "shadow.restore_hint": "拿扳手点一下轨道，把「%s」放回来",
     "shadow.killed": "暗影列车「%s」已被永久移除",
