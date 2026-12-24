@@ -1,21 +1,52 @@
 # -*- coding: utf-8 -*-
 
+from ..CreateSDK.ClientInteractions import registerBlockUseInterceptor, registerItemUseOnInterceptor
 from ..CreateSDK.Ecs import System, registerSystem
+from ..CreateSDK.ItemUseOverrides import addItemUseOverrideBlocks
 from ..CreateSDK.TrackTargets import TARGETING_ITEMS
 from ..QuModLibs.Client import clientApi
 from ..Shared import Switches
-from ..Shared.SwitchEcs import COMPONENT, registerBlocks
+from ..Shared.SwitchEcs import COMPONENT, poseMountedTile, registerBlocks
+from .TrackOverlays import TARGET_COMPONENT, TrackOverlaySystem
 
 SYSTEM_PRIORITY = 546
+OVERLAY_PRIORITY = 547
 CHECK_FRAMES = 10
+WRENCH = "create:wrench"
 
 
 def registerSwitchesClient(ctx):
     registerBlocks(ctx.ext)
+    poseMountedTile(ctx)
     for block in Switches.BLOCKS:
         TARGETING_ITEMS[block] = Switches.POINT_TYPE
     registerSystem("ClientWorld", priority=SYSTEM_PRIORITY)(RailwaysSwitchVisualSystem)
+    registerSystem("ClientWorld", priority=OVERLAY_PRIORITY)(RailwaysSwitchOverlaySystem)
+    registerBlockUseInterceptor(_claims)
+    registerItemUseOnInterceptor(_claims)
+    if ctx.hasCapability("item_use_override_blocks"):
+        addItemUseOverrideBlocks(sorted(Switches.BLOCKS))
     registerAutoBox(ctx.ext)
+    if ctx.hasCapability("goggle_info_providers"):
+        for block in Switches.BLOCKS:
+            ctx.ext.goggles.registerProvider(block, _goggles)
+    if ctx.hasCapability("clipboard_settings"):
+        ctx.ext.clipboard.registerSettings(Switches.BRASS_SWITCH, (Switches.CLIPBOARD_KEY,))
+
+
+def _claims(args):
+    if args.get("blockName") not in Switches.BLOCKS:
+        return False
+    held = clientApi.GetEngineCompFactory().CreateItem(clientApi.GetLocalPlayerId()).GetCarriedItem() or {}
+    return held.get("newItemName") != WRENCH
+
+
+def _goggles(ctx):
+    entity = ctx["entity"]
+    comp = entity.getComponent(COMPONENT) if entity is not None else None
+    if not ctx["wearingGoggles"] or comp is None:
+        return None
+    return {"rows": Switches.goggleRows(str(comp.state))}
 
 
 def registerAutoBox(ext):
@@ -72,6 +103,20 @@ def push(info, pos, values, previous):
         if previous is None or previous[index][1] != value:
             info.SetBlockEntityMolangValue(pos, name, value)
     return True
+
+
+class RailwaysSwitchOverlaySystem(TrackOverlaySystem):
+    requiredComponents = [COMPONENT, TARGET_COMPONENT]
+    ENTITY = Switches.OVERLAY_ENTITY
+    POINT_TYPE = Switches.POINT_TYPE
+    ITEMS = tuple(Switches.BLOCKS)
+    PREVIEW_INDEX = Switches.OVERLAYS.index("right_turn")
+
+    def indexOf(self, entity):
+        if not entity.getComponent(TARGET_COMPONENT).pointId:
+            return None
+        comp = entity.getComponent(COMPONENT)
+        return Switches.overlayIndex(str(comp.state), int(comp.exits or 0))
 
 
 class RailwaysSwitchVisualSystem(System):

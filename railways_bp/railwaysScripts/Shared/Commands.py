@@ -6,6 +6,8 @@ from . import Palettes
 
 COMMANDS = ("railways", "snr")
 TRAIN_UUID, SPLIT_TRAIN, FILL_PAINT, COUNT_PAINT = "train_uuid", "split_train", "fill_paint", "count_paint"
+IDENTIFY_TRAIN = "identify_train"
+IDENTIFY_REACH = 32.0
 CONFIG = "config"
 SHADOW_REALM = "shadow_realm"
 REPLACE = "replace"
@@ -15,10 +17,15 @@ TEXTS = {
     "unknown": "认不出的子命令",
     "train_uuid.success": "列车「%s」的 id：%s，同名的共 %d 列",
     "train_uuid.missing": "没有名字是 %s 的列车",
+    "identify.success": "准星指着的列车：「%s」，id：%s，车主：%s",
+    "identify.missing": "准星没有指着列车",
+    "identify.no_owner": "不在线",
     "split.none": "没有找到列车",
     "split.failed": "拆不开这列车：%s",
     "split.success": "列车「%s」拆好了",
     "split.too_short": "节数不够拆",
+    "split.handcar": "人力轨道车不能拆",
+    "split.not_loaded": "有车厢没加载，走近了再拆",
     "fill.success": "成功填充了 %d 个方块",
     "fill.failed": "没有方块被填充",
     "fill.toobig": "指定区域内的方块太多（最大值为 %d，指定值为 %d）",
@@ -26,15 +33,19 @@ TEXTS = {
     "fill.bad_color": "认不出的颜色：%s",
     "fill.need_color": "replace 之后要写只换的颜色",
     "count.success": "已找到 %d 个目标色块。",
-    "shadow.no_train": "没有 id 为 %s[...] 的列车",
+    "shadow.no_train": "没有 id 或名字是 %s 的列车",
+    "shadow.same_name": "名字是 %s 的列车有 %d 列，要写 id（准星指着它用 identify_train 查）",
     "shadow.bad_key": "暗影名「%s」不合规：写成 命名空间:路径，只用小写字母、数字、下划线、点、横线（路径另可 /）",
     "shadow.duplicate": "暗影名「%s」已经有列车在用",
     "shadow.banished": "列车「%s」已被驱逐到暗影领域",
     "shadow.not_saved": "列车「%s」存不进世界数据，留在原处",
-    "shadow.missing": "没有暗影名为「%s」的列车",
+    "shadow.not_changed": "世界数据写不进去，暗影列车「%s」没有动",
+    "shadow.missing": "没有暗影名为「%s」的列车。存着的有：%s",
+    "shadow.list": "暗影领域里存着：%s",
+    "shadow.empty": "暗影领域里没有列车",
     "shadow.restore_hint": "拿扳手点一下轨道，把「%s」放回来",
     "shadow.killed": "暗影列车「%s」已被永久移除",
-    "shadow.player_only": "只有玩家能用这个子命令",
+    "player_only": "只有玩家能用这个子命令",
     "shadow.bad_action": "认不出的操作：%s（banish / restore / kill）",
 }
 

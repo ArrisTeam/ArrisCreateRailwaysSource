@@ -112,6 +112,9 @@ PREVIEW_SCALES = {
     "large_create_style_0_8_0": 17.0, "medium_quintuple_wheel": 17.0, "medium_10_0_10_tender": 17.0,
     "large_create_style_0_10_0": 15.0, "large_create_style_0_12_0": 13.0,
 }
+SIZE_PREVIEW_SCALES = {("wide_default", SMALL): 20.0}
+INVISIBLE_STYLES = ("invisible", "invisible_monobogey")
+GOGGLE_BLOCKS = tuple(block for block in BLOCKS if block not in ("mono_bogey", "invisible_bogey", "invisible_mono_bogey"))
 
 
 SUB_STYLES = {STANDARD_STYLE: ("wide_default", "narrow_default")}
@@ -162,7 +165,9 @@ def previewCycle(entry):
             frames += [("create:bogey", {"variable.bg_top": 1.0, "variable.bg_large": large}, scale) for large in (0.0, 1.0)]
             continue
         molang = {"variable.bg_preview": 1.0, "variable.bg_preview_style": float(variantOf(style))}
-        frames += [(trainVisualOf(block), dict(molang), scale) for block in STYLES[style][1]]
+        for block in STYLES[style][1]:
+            own = SIZE_PREVIEW_SCALES.get((style, BLOCKS[block][0]))
+            frames.append((trainVisualOf(block), dict(molang), scale if own is None else own / DEFAULT_PREVIEW_SCALE))
     return frames
 
 
@@ -206,6 +211,14 @@ def blockOf(name):
 
 def styleOf(name):
     return "railways:" + name
+
+
+def styleTitle(style, blockName):
+    found = STYLES.get(str(style or "").split(":")[-1])
+    if found is None:
+        block = BLOCKS.get(str(blockName or "").split(":")[-1])
+        found = STYLES.get(block[4]) if block is not None else None
+    return found[2] if found is not None else ""
 
 
 def stylesOfBlock(block):

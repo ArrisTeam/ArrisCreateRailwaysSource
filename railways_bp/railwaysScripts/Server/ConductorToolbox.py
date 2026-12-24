@@ -10,7 +10,7 @@ from ..QuModLibs.Server import levelId, serverApi
 from ..QuModLibs.Systems.Loader.Server import LoaderSystem
 from ..Shared import ConductorToolbox, Conductors
 from .ConductorSpy import viewerOf
-from .Conductors import _shrinkHeld, jobOf, setJob, trackedConductors
+from .Conductors import jobOf, mobLoot, setJob, takeHeld, trackedConductors
 from .EventListen import listenServerEvent
 
 compFactory = serverApi.GetEngineCompFactory()
@@ -82,11 +82,9 @@ def interact(playerId, entityId, item):
     action = ConductorToolbox.interaction(jobOf(entityId), carrying(entityId), item.get("newItemName"),
                                           bool(isShifting(playerId)), Conductors.JOB_REDSTONE_OPERATOR)
     if action == ConductorToolbox.EQUIP:
-        if mount(entityId, item) is None:
+        if not equip(entityId, item):
             return False
-        _shrinkHeld(playerId)
-        setJob(entityId, Conductors.JOB_TOOLBOX_CARRIER)
-        _syncLook(entityId)
+        takeHeld(playerId)
     elif action == ConductorToolbox.TAKE_BACK:
         toolbox = dismount(entityId)
         setJob(entityId, Conductors.JOB_REDSTONE_OPERATOR)
@@ -98,6 +96,14 @@ def interact(playerId, entityId, item):
         _openScreen(playerId, entityId)
     else:
         return False
+    return True
+
+
+def equip(entityId, toolbox):
+    if mount(entityId, toolbox) is None:
+        return False
+    setJob(entityId, Conductors.JOB_TOOLBOX_CARRIER)
+    _syncLook(entityId)
     return True
 
 
@@ -128,11 +134,6 @@ def _dimension(entityId):
     return compFactory.CreateDimension(entityId).GetEntityDimensionId()
 
 
-def _mobLoot():
-    rules = compFactory.CreateGame(levelId).GetGameRulesInfoServer() or {}
-    return bool((rules.get("option_info") or {}).get("mob_loot", True))
-
-
 def _spawn(item, pos, dimensionId):
     LoaderSystem.getSystem().CreateEngineItemEntity(item, dimensionId, (pos[0], pos[1] + 0.5, pos[2]))
 
@@ -147,7 +148,7 @@ def _onDie(args):
     toolbox = dismount(entityId)
     _targets.pop(entityId, None)
     _carriers.discard(entityId)
-    if toolbox is not None and foot and _mobLoot():
+    if toolbox is not None and foot and mobLoot():
         _spawn(toolbox, foot, dimensionId)
 
 

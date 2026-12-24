@@ -8,12 +8,13 @@ from ..CreateSDK.Handcars import (AXES, MANAGER, MESSAGES, _lookVec, _tip, addCo
                                   playControllerClickSound, playDenySound, playersControlling, spawnTrain,
                                   templateContraption, trackTypeOf)
 from ..CreateSDK.ServerInteractions import _registerHandler
-from ..CreateSDK.Wrenching import _playWrenchRemoveSound
+from ..CreateSDK.Wrenching import _playWrenchRemoveSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..QuModLibs.Systems.Loader.Server import LoaderSystem
 from ..Shared import Handcars
 from .Configs import option
 from .EventListen import listenServerEvent
+from .HandSwing import swing
 
 compFactory = serverApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 546
@@ -41,15 +42,23 @@ def _creative(playerId):
 def _onItemUseOn(args):
     if args.get("ret") or (args.get("itemDict") or {}).get("newItemName") != Handcars.ITEM:
         return
+    playerId = args.get("entityId")
+    if not playerId or not mayBuild(serverApi, playerId):
+        return
     dimensionId = int(args.get("dimensionId", 0) or 0)
     pos = (int(args.get("x", 0)), int(args.get("y", 0)), int(args.get("z", 0)))
     shape = getShapeAt(dimensionId, pos)
     if shape is None:
         return
     args["ret"] = True
-    playerId = args.get("entityId")
-    if playerId and checkCooldown(playerId, "railways_handcar_place", PLACE_COOLDOWN):
+    if checkCooldown(playerId, "railways_handcar_place", PLACE_COOLDOWN):
+        if _fits(dimensionId, pos):
+            swing(playerId)
         place(playerId, dimensionId, pos, shape)
+
+
+def _fits(dimensionId, pos):
+    return Handcars.canPlaceOn(trackTypeOf(getMaterialAt(dimensionId, pos)))
 
 
 def _isDeployerPlace(ctx):
@@ -72,7 +81,7 @@ def _deny(playerId, feedback, pos, dimensionId, tip=True):
 
 
 def place(playerId, dimensionId, pos, shape, look=None, consume=None):
-    if not Handcars.canPlaceOn(trackTypeOf(getMaterialAt(dimensionId, pos))):
+    if not _fits(dimensionId, pos):
         return None
     tip = look is None
     if len(AXES[shape]) > 1:

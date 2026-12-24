@@ -10,9 +10,11 @@ compFactory = clientApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 550
 VAR_TOOLBOX = "query.mod.railways_toolbox"
 VAR_OPEN = "query.mod.railways_toolbox_open"
+IDLE_POLL = 4
 _SOUNDS = {"open": toolboxOpen, "closing": toolboxLidClosing, "latched": toolboxLatched}
 
 _tracked = {}
+_tick = [0]
 
 
 def registerConductorToolboxClient(ctx):
@@ -49,8 +51,8 @@ def _write(entityId, state, key, var, value):
 def update(entityId, state):
     attrs = compFactory.CreateModAttr(entityId)
     color = attrs.GetAttr(ConductorToolbox.ATTR_COLOR, -1)
-    opened = attrs.GetAttr(ConductorToolbox.ATTR_OPEN, 0)
     color = color if isinstance(color, int) and 0 <= color < len(ConductorToolbox.TOOLBOXES) else -1
+    opened = attrs.GetAttr(ConductorToolbox.ATTR_OPEN, 0) if color >= 0 else 0
     opened = opened if isinstance(opened, int) and opened > 0 else 0
     _write(entityId, state, "color", VAR_TOOLBOX, color + 1)
     _write(entityId, state, "open", VAR_OPEN, opened)
@@ -70,5 +72,7 @@ class RailwaysConductorToolboxClientSystem(System):
     requiredComponents = []
 
     def update(self, dt=0):
-        for entityId, state in list(_tracked.items()):
-            update(entityId, state)
+        _tick[0] += 1
+        for index, (entityId, state) in enumerate(list(_tracked.items())):
+            if state["color"] != 0 or (_tick[0] + index) % IDLE_POLL == 0:
+                update(entityId, state)

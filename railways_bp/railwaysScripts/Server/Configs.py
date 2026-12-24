@@ -24,8 +24,10 @@ def setOption(key, value):
         values.pop(key, None)
     else:
         values[key] = value
+    if not compFactory.CreateExtraData(levelId).SetExtraData(Configs.CONFIG_KEY, dict(values), True):
+        return False
     _state["values"] = values
-    compFactory.CreateExtraData(levelId).SetExtraData(Configs.CONFIG_KEY, dict(values), True)
+    return True
 
 
 def forget():

@@ -11,8 +11,10 @@ NONE = "none"
 SPACING_MIN, SPACING_MAX, SPACING_DEFAULT = 3, 15, 5
 ACTIVATED_TICKS = 8
 WHEEL_REACH_SQ = 0.8 * 0.8
+CLIPBOARD_KEY = "Coupler"
 SOURCE_ID = "railways:track_coupler_info"
 SOURCE_REFRESH_TICKS = 40
+OVERLAY_ENTITY = "railways:coupler_overlay"
 OVERLAY_BOTH, OVERLAY_COUPLE, OVERLAY_DECOUPLE, OVERLAY_NONE = 0, 1, 2, 3
 OVERLAY_TEXTURES = ("track_coupler_indicator_both", "track_coupler_indicator_couple",
                     "track_coupler_indicator_decouple", "track_coupler_indicator_none")
@@ -88,6 +90,17 @@ def overlayIndex(pointsOk, mode):
 
 def clampSpacing(value):
     return max(SPACING_MIN, min(SPACING_MAX, int(value)))
+
+
+def clipboardData(spacing):
+    return {"Value": clampSpacing(spacing) - SPACING_MIN, "Row": 0}
+
+
+def clipboardSpacing(data):
+    try:
+        return clampSpacing(int(data["Value"]) + SPACING_MIN) if "Row" in data else None
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def spacingText(value):
@@ -172,11 +185,11 @@ def _decoupling(train, first, second, onPoint):
     return NONE, None, None, ERROR_ALIGNMENT
 
 
-def wheelOnPoint(couplerIsPrimary, wheelPoints, targetPos):
+def wheelOnPoint(couplerIsPrimary, wheelPoints, targetPos, upsideDown=False):
     if not couplerIsPrimary:
         return False
     a, b = wheelPoints
-    wheel = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0)
+    wheel = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + (2.0 if upsideDown else 0.0), (a[2] + b[2]) / 2.0)
     spot = (targetPos[0] + 0.5, targetPos[1] + 1.0, targetPos[2] + 0.5)
     return _distSq(wheel, spot) < WHEEL_REACH_SQ
 

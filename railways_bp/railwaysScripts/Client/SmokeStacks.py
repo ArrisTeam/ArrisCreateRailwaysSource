@@ -7,20 +7,24 @@ from ..CreateSDK.ClientInteractions import isShifting, registerBlockUseIntercept
 from ..CreateSDK.Ecs import System, registerSystem
 from ..QuModLibs.Client import clientApi
 from ..Shared import ClientSettings, SmokeStacks, SmokeStyles
-from ..Shared.SmokeStackEcs import COMPONENT, registerBlocks
-from ..Shared.SmokeTrails import MovingSmoke, TrailOptions, animationSpeed
+from ..Shared.SmokeStackEcs import COMPONENT, hideMountedFan, registerBlocks
+from ..Shared.SmokeTrails import CellSpeed, LINEAR_KINDS, MovingSmoke, TrailOptions, chanceTarget
 from . import Settings
 
 MOVING_EFFECT = "railways:smoke_puff_moving"
 PUSH_EFFECT = "railways:chimney_push"
 PUSH_SECONDS = 1.5
 MAX_CATCH_UP = 4
+DATA_WAIT_TICKS = 10
 MOUNTED_FAN = "railways:smokestack_diesel_fan_mounted"
 _ext = [None]
 _tileEulers = {}
 REFRESH_FRAMES = 10
 RETIRE_SECONDS = 17.0
+OLD_TRAIL_EFFECT = "railways:smoke_old_moving"
+OLD_TRAIL_SECONDS = 46.0
 SYSTEM_PRIORITY = 540
+_retired = []
 
 
 def registerSmokeStacksClient(ctx):
@@ -28,19 +32,47 @@ def registerSmokeStacksClient(ctx):
     registerBlocks(ctx.ext)
     registerBlockUseInterceptor(_claims)
     _registerSystem()
+    if ctx.hasCapability("goggle_info_providers"):
+        for name in sorted(SmokeStacks.SMOKING):
+            ctx.ext.goggles.registerProvider(name, _goggles)
+    if ctx.hasCapability("goggle_info_proxies"):
+        for name in sorted(SmokeStacks.EXTENSIONS):
+            ctx.ext.goggles.registerProxy(name, _stackBelow)
     if ctx.hasCapability("contraption_actor_visuals"):
         ctx.ext.contraptions.registerActorVisual(sorted(SmokeStacks.SMOKING), _noEntities, trailFrame, trailData,
                                                  trailRemoved)
         ctx.ext.contraptions.registerActorVisual(SmokeStacks.DIESEL, fanProvider, fanFrame)
+    hideMountedFan(ctx, "contraption_actor_visuals")
 
 
 def _claims(args):
     if args.get("blockName") not in SmokeStacks.ALL:
         return False
-    if not isShifting():
-        return True
     held = clientApi.GetEngineCompFactory().CreateItem(clientApi.GetLocalPlayerId()).GetCarriedItem()
-    return not (held and held.get("count", 0) > 0)
+    if not held or held.get("count", 0) <= 0:
+        return True
+    return held.get("newItemName") != SmokeStacks.WRENCH and not isShifting()
+
+
+def _goggles(ctx):
+    entity = ctx["entity"]
+    comp = entity.getComponent(COMPONENT) if entity is not None else None
+    if not ctx["wearingGoggles"] or comp is None:
+        return None
+    return {"rows": SmokeStacks.goggleRows(int(comp.color), bool(comp.soul))}
+
+
+def _stackBelow(ctx):
+    found = SmokeStacks.info(ctx["blockName"])
+    blockInfo = clientApi.GetEngineCompFactory().CreateBlockInfo(clientApi.GetLevelId())
+    x, y, z = ctx["blockPos"]
+    for depth in range(1, SmokeStacks.MAX_GROWTH + 2):
+        below = SmokeStacks.info((blockInfo.GetBlock((x, y - depth, z)) or ("",))[0])
+        if found is None or below is None or below[0] != found[0]:
+            return None
+        if not below[2]:
+            return x, y - depth, z
+    return None
 
 
 def smokeLook():
@@ -81,6 +113,23 @@ def _start(wanted):
     return tuple(ids) or None
 
 
+def _retire(parId, seconds=RETIRE_SECONDS):
+    _retired.append((time.time() + seconds, parId))
+
+
+def _sweepRetired(now=None):
+    if not _retired:
+        return
+    particles = _particles()
+    keep = []
+    for deadline, parId in _retired:
+        if now is None or deadline <= now:
+            particles.Remove(parId)
+        else:
+            keep.append((deadline, parId))
+    _retired[:] = keep
+
+
 def _registerSystem():
     @registerSystem("ClientWorld", priority=SYSTEM_PRIORITY)
     class RailwaysSmokeStackSmokeSystem(System):
@@ -89,36 +138,30 @@ def _registerSystem():
         def __init__(self, world):
             super(RailwaysSmokeStackSmokeSystem, self).__init__(world)
             self._emitters = {}
-            self._retiring = []
             self._fans = {}
             self._frame = 0
 
         def onEntityRemoved(self, entity):
-            self._drop(entity.id, now=True)
+            self._drop(entity.id)
             super(RailwaysSmokeStackSmokeSystem, self).onEntityRemoved(entity)
 
         def onEntitySilentRemoved(self, entity):
-            self._drop(entity.id, now=True)
+            self._drop(entity.id)
             super(RailwaysSmokeStackSmokeSystem, self).onEntitySilentRemoved(entity)
 
         def onDimensionChanged(self, toDimensionId):
             for entityId in list(self._emitters):
-                self._drop(entityId, now=True)
-            for parId, _ in self._retiring:
-                _particles().Remove(parId)
-            self._retiring = []
+                self._drop(entityId)
+            _sweepRetired()
 
-        def _drop(self, entityId, now=False):
+        def _drop(self, entityId):
             current = self._emitters.pop(entityId, None)
             if current is None:
                 return
             particles = _particles()
             for parId in current[0]:
-                if now:
-                    particles.Remove(parId)
-                    continue
                 particles.SetVariable(parId, "variable.on", 0.0)
-                self._retiring.append((parId, time.time() + RETIRE_SECONDS))
+                _retire(parId)
 
         def update(self, dt=0):
             self._frame += 1
@@ -144,18 +187,10 @@ def _registerSystem():
                     if parId:
                         self._emitters[entity.id] = (parId, wanted)
             for entityId in [key for key in self._emitters if key not in matched]:
-                self._drop(entityId, now=True)
+                self._drop(entityId)
             for entityId in [key for key in self._fans if key not in matched]:
                 self._fans.pop(entityId)
-            now = time.time()
-            if self._retiring and self._retiring[0][1] <= now:
-                keep = []
-                for parId, deadline in self._retiring:
-                    if deadline <= now:
-                        particles.Remove(parId)
-                    else:
-                        keep.append((parId, deadline))
-                self._retiring = keep
+            _sweepRetired(time.time())
 
 
 def _noEntities(view):
@@ -168,12 +203,24 @@ def trailData(view, payload):
 
 
 def trailRemoved(view):
-    particles = _particles()
     state = view.temporaryData
-    for parId in state.pop("puffs", {}).values():
-        particles.Remove(parId)
-    for parId, _ in state.pop("pushes", []):
-        particles.Remove(parId)
+    for key, parId in state.pop("puffs", {}).items():
+        _retire(parId, OLD_TRAIL_SECONDS if str(key).startswith(OLD_TRAIL_EFFECT) else RETIRE_SECONDS)
+    for parId, until in state.pop("pushes", []):
+        _retired.append((until, parId))
+
+
+def _speedOf(state, frame, now):
+    speed = float(frame.speed or 0.0)
+    if state.get("kind") in LINEAR_KINDS:
+        return speed
+    if "meter" not in state:
+        state["meter"] = CellSpeed()
+    return state["meter"].sample(frame.center, now, speed > 0)
+
+
+def _stalled(frame):
+    return bool(getattr(frame, "stalled", False))
 
 
 def rotated(quat, vector):
@@ -212,15 +259,17 @@ def trailFrame(view, frame):
         else:
             particles.Remove(parId)
     state["pushes"] = alive
+    speed = _speedOf(state, frame, now)
     tick = int(now * 20)
     last = state.get("tick")
     state["tick"] = tick
-    if last is None:
-        state["trail"] = MovingSmoke(tick)
-        return
-    steps = min(tick - last, MAX_CATCH_UP)
+    steps = 1 if last is None else min(tick - last, MAX_CATCH_UP)
     if steps <= 0 or state.get("disabled") or not bool((view.states or {}).get(SmokeStacks.STATE_ENABLED, True)):
         return
+    if "trail" not in state:
+        if "kind" not in state and tick - state.setdefault("since", tick) < DATA_WAIT_TICKS:
+            return
+        state["trail"] = MovingSmoke(tick - steps + 1)
     if not _smokeAllowed(center):
         return
     color, soul = int(data.get("color", -1)), bool(data.get("soul"))
@@ -228,8 +277,8 @@ def trailFrame(view, frame):
     options = trailOptions()
     out = []
     for offset in range(steps):
-        out.extend(state["trail"].tick(tick - steps + 1 + offset, float(frame.speed or 0.0), state.get("kind"), color, soul,
-                                       extraSmoke, random, options))
+        out.extend(state["trail"].tick(tick - steps + 1 + offset, speed, state.get("kind"), color, soul, extraSmoke, random,
+                                       options, _stalled(frame)))
     look = (smokeLook(), SmokeStacks.smokeColumn(color, soul), ClientSettings.oldLifetime(Settings.get(ClientSettings.OLD_LIFETIME)))
     _emit(state, out, mouth, emission[1:], now, look)
 
@@ -347,11 +396,11 @@ def fanFrame(view, frame):
     state = view.temporaryData
     enabled = bool((view.states or {}).get(SmokeStacks.STATE_ENABLED, True))
     if "limiter" not in state:
-        state.update({"limiter": 1.0 if enabled else 0.0, "angle": 0.0,
-                      "rpm": SmokeStacks.contraptionFanRpm((100 / 800.0) ** 2)})
+        state.update({"limiter": 1.0 if enabled else 0.0, "angle": 0.0, "rpm": SmokeStacks.contraptionFanRpm(chanceTarget(0.0))})
     dt = float(frame.dt or 0.0)
+    speed = _speedOf(state, frame, time.time())
     if enabled:
-        state["rpm"] = SmokeStacks.contraptionFanRpm(((animationSpeed(float(frame.speed or 0.0)) + 100) / 800.0) ** 2)
+        state["rpm"] = SmokeStacks.contraptionFanRpm(chanceTarget(speed, _stalled(frame)))
     state["limiter"] += ((1.0 if enabled else 0.0) - state["limiter"]) * min(1.0, dt * 20 * 0.05)
     state["angle"] = (state["angle"] + dt * state["rpm"] * state["limiter"] * 6.0) % 360.0
     factory = clientApi.GetEngineCompFactory()

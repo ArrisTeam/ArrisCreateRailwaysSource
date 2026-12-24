@@ -1,25 +1,42 @@
 # -*- coding: utf-8 -*-
 
+import time
+
 from ..CreateSDK.Ecs import System, registerSystem
-from ..QuModLibs.Client import clientApi
+from ..QuModLibs.Client import AllowCall, Call, clientApi
 from ..Shared import Semaphores
-from ..Shared.SemaphoreEcs import COMPONENT, registerBlocks
+from ..Shared.SemaphoreEcs import COMPONENT, registerBlocks, replaceMountedTile
 
 SYSTEM_PRIORITY = 545
 MOUNTED = Semaphores.NAMESPACE + ":semaphore_mounted"
 CHECK_FRAMES = 10
+ASK_SECONDS = 5.0
+_simplified = {"value": True, "asked": None}
 
 
 def registerSemaphoresClient(ctx):
     registerBlocks(ctx.ext)
     _registerSystem()
-    if ctx.hasCapability("contraption_mounted_visuals"):
+    if replaceMountedTile(ctx):
         ctx.ext.contraptions.registerMountedVisual(Semaphores.SEMAPHORE, mountedProvider)
+
+
+def simplifiedPlacement():
+    now = time.time()
+    if _simplified["asked"] is None or now - _simplified["asked"] > ASK_SECONDS:
+        _simplified["asked"] = now
+        Call("RailwaysSemaphoreRules")
+    return _simplified["value"]
+
+
+@AllowCall
+def RailwaysSemaphoreRulesReply(simplified):
+    _simplified["value"] = bool(simplified)
 
 
 def mountedProvider(view):
     states = view.states or {}
-    yaw = (Semaphores.facingBoneYaw(str(states.get(Semaphores.STATE_FACING, "south"))) + 180.0) % 360.0
+    yaw = Semaphores.facingBoneYaw(str(states.get(Semaphores.STATE_FACING, "south")))
     flipped = 1.0 if states.get(Semaphores.STATE_FLIPPED) else 0.0
     upsideDown = 1.0 if states.get(Semaphores.STATE_UPSIDE_DOWN) else 0.0
     return [{"entityType": MOUNTED, "core": (0.0, yaw, 0.0),

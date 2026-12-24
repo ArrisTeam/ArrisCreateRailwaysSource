@@ -21,6 +21,8 @@ CARTOON = "cartoon"
 DEFAULT_OPTIONS = TrailOptions(0.75, True, False, CARTOON)
 SPEED_CHASE = 0.4
 TRAIN_KINDS = frozenset(("carriage", "translation", "linear"))
+LINEAR_KINDS = TRAIN_KINDS | frozenset(("cart",))
+STALLED_SPEED = 700.0
 WHITE, RED = 0, 14
 MIN_PARTICLES, MAX_PARTICLES = 2, 4
 
@@ -30,6 +32,48 @@ def animationSpeed(speed):
     if length < 1 / 512.0:
         return 0
     return int(length * 1000 + 100) // 100 * 100
+
+
+def chanceTarget(speed, stalled=False):
+    return (((STALLED_SPEED if stalled else animationSpeed(speed)) + 100) / 800.0) ** 2
+
+
+class CellSpeed(object):
+
+    SAMPLE_SECONDS = 0.045
+    GAP_SECONDS = 0.5
+    MAX_STEP = 8.0
+    KEEP = 0.8
+    STILL = 1e-5 ** 0.5
+
+    def __init__(self):
+        self._reset()
+
+    def _reset(self):
+        self.last = None
+        self.distance = self.span = self.value = 0.0
+
+    def sample(self, center, now, moving):
+        if not moving:
+            self._reset()
+            return 0.0
+        if self.last is None:
+            self.last = (tuple(center), now)
+            return self.value
+        before, since = self.last
+        seconds = now - since
+        if 0.0 <= seconds < self.SAMPLE_SECONDS:
+            return self.value
+        self.last = (tuple(center), now)
+        moved = sum((new - old) ** 2 for new, old in zip(center, before)) ** 0.5
+        if not 0.0 < seconds <= self.GAP_SECONDS or moved > self.MAX_STEP * seconds * 20:
+            self.distance = self.span = 0.0
+            return self.value
+        self.distance = self.distance * self.KEEP + moved
+        self.span = self.span * self.KEEP + seconds * 20
+        step = self.distance / self.span
+        self.value = step * 512.0 if step >= self.STILL else 0.0
+        return self.value
 
 
 def pushColumn(color):
@@ -81,14 +125,14 @@ class MovingSmoke(object):
         else:
             self.chance = max(target, self.chance - step)
 
-    def tick(self, now, speed, kind, color, soul, extraSmoke, random, options=DEFAULT_OPTIONS):
+    def tick(self, now, speed, kind, color, soul, extraSmoke, random, options=DEFAULT_OPTIONS, stalled=False):
         stopped = speed <= 0
         if stopped != self.stopped:
             if not stopped:
                 self.moveStart = now
             self.stopped = stopped
         movementTicks = now - self.moveStart
-        self._chase(((animationSpeed(speed) + 100) / 800.0) ** 2)
+        self._chase(chanceTarget(speed, stalled))
         chance = self.chance * (1.0 if extraSmoke else 0.5)
         minModifier, maxModifier = _modifiers(chance, options.style)
         target = 5 * (0.5 + maxModifier)

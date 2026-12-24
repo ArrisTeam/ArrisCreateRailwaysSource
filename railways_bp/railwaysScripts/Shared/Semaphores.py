@@ -16,13 +16,19 @@ FACE_NAMES = ("down", "up", "north", "south", "west", "east")
 SEARCH_RANGE = 16
 LAZY_TICKS = 10
 
+NETHER_BRICK_FENCE = "minecraft:nether_brick_fence"
 FENCES = frozenset(["minecraft:%s_fence" % wood for wood in (
     "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped",
-    "pale_oak")] + ["minecraft:nether_brick_fence"])
+    "pale_oak")] + [NETHER_BRICK_FENCE])
+FENCE_LOW, FENCE_HIGH, FENCE_COLLISION = 0.375, 0.625, 1.5
 GIRDERS = frozenset(("create:metal_girder", "create:metal_girder_encased_shaft"))
 POLES = FENCES | GIRDERS
 
 POLE_ITEMS = FENCES | frozenset(("create:metal_girder",))
+
+GHOST_STATES = ((STATE_FACING, HORIZONTAL), (STATE_FLIPPED, (False, True)), (STATE_UPSIDE_DOWN, (False, True)))
+GHOST_FENCES = tuple(sorted(FENCES))
+GHOST_FENCE_ENTITY = NAMESPACE + ":ghost_fence"
 
 SIGNAL, SEMAPHORE_KIND, POLE, OTHER = "signal", "semaphore", "pole", None
 RED, YELLOW, GREEN, INVALID = "RED", "YELLOW", "GREEN", "INVALID"
@@ -196,6 +202,60 @@ def helperTarget(pos, hitAbove, replaceableAt):
     if replaceableAt(second):
         return second
     return None
+
+
+def fencesConnect(name, other):
+    return name in FENCES and other in FENCES and (name == NETHER_BRICK_FENCE) == (other == NETHER_BRICK_FENCE)
+
+
+def _fenceBoxes(cell, sides):
+    out = []
+    for stepX, stepZ in [(0, 0)] + [STEP[side] for side in sides]:
+        out.append((cell[0] + (0.0 if stepX < 0 else FENCE_LOW), 0.0, cell[1] + (0.0 if stepZ < 0 else FENCE_LOW),
+                    cell[0] + (1.0 if stepX > 0 else FENCE_HIGH), FENCE_COLLISION, cell[1] + (1.0 if stepZ > 0 else FENCE_HIGH)))
+    return out
+
+
+def _leaves(origin, back, box):
+    enter, leave, face = 0.0, None, None
+    for axis, faces in enumerate(((4, 5), (0, 1), (2, 3))):
+        if abs(back[axis]) < 1e-9:
+            if not box[axis] <= origin[axis] <= box[axis + 3]:
+                return None
+            continue
+        near, far = sorted(((box[axis] - origin[axis]) / back[axis], (box[axis + 3] - origin[axis]) / back[axis]))
+        enter = max(enter, near)
+        if leave is None or far < leave:
+            leave, face = far, faces[back[axis] > 0]
+    return (leave, face) if leave is not None and enter <= leave else None
+
+
+def colliderSide(hit, look, sidesAt):
+    pitch, yaw = math.radians(float(look[0])), math.radians(float(look[1]))
+    rise = math.sin(pitch)
+    if rise <= 0.0:
+        return None
+    back = (math.sin(yaw) * math.cos(pitch), rise, -math.cos(yaw) * math.cos(pitch))
+    far = min((FENCE_COLLISION - 1.0) / rise, 6.0)
+    cells = []
+    for index in range(int(far * 5) + 2):
+        along = min(index / 5.0, far)
+        cell = (int(math.floor(hit[0] + back[0] * along)), int(math.floor(hit[2] + back[2] * along)))
+        if cell not in cells:
+            cells.append(cell)
+    pointed = [side for side, beyond in (("west", hit[0] < FENCE_LOW), ("east", hit[0] > FENCE_HIGH),
+                                         ("north", hit[2] < FENCE_LOW), ("south", hit[2] > FENCE_HIGH)) if beyond]
+    origin, found = (hit[0], 1.0, hit[2]), []
+    for cell in cells:
+        sides = sidesAt(*cell)
+        if sides is None:
+            continue
+        for box in _fenceBoxes(cell, list(sides) + (pointed if cell == (0, 0) else [])):
+            left = _leaves(origin, back, box)
+            if left is not None:
+                found.append(left)
+    face = max(found)[1] if found else None
+    return face if face in (2, 3, 4, 5) else None
 
 
 def wrenched(states, face, simplified=True):

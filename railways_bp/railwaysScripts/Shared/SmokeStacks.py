@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from . import DeployerPlayer
+
 NAMESPACE = "railways"
 STYLES = ("steel", "brass_cap_steel", "copper_cap_steel", "iron_cap_steel", "brass", "copper_cap_brass", "iron_cap_brass",
           "copper", "brass_cap_copper", "iron_cap_copper")
@@ -19,6 +21,9 @@ DIESEL = NAMESPACE + ":smokestack_diesel"
 STATE_PART = NAMESPACE + ":part"
 STATE_ENABLED = NAMESPACE + ":enabled"
 STATE_POWERED = NAMESPACE + ":powered"
+STATE_CARDINAL = "minecraft:cardinal_direction"
+STATE_FACE = "minecraft:block_face"
+WRENCH = "create:wrench"
 MAX_GROWTH = 7
 
 
@@ -44,6 +49,7 @@ BASES = frozenset(name for name, (_, _, extension) in _INFO.items() if not exten
 EXTENSIONS = frozenset(name for name, (_, _, extension) in _INFO.items() if extension)
 TOGGLEABLE = BASES | frozenset((CABOOSE, DIESEL))
 ALL = BASES | EXTENSIONS | frozenset((CABOOSE, DIESEL))
+VARIABLE_STACKS = BASES | EXTENSIONS
 
 
 def info(blockName):
@@ -66,6 +72,31 @@ def itemOf(blockName):
 def sameVariant(blockName, variant):
     found = _INFO.get(blockName)
     return found is not None and found[0] == variant
+
+
+_CLOCKWISE = {
+    "x": {"up": "north", "north": "down", "down": "south", "south": "up"},
+    "y": {"north": "east", "east": "south", "south": "west", "west": "north"},
+    "z": {"up": "east", "east": "down", "down": "west", "west": "up"},
+}
+_FACE_AXES = ("y", "y", "z", "z", "x", "x")
+
+
+def wrenched(blockName, states, face):
+    axis, key = ("y", STATE_CARDINAL) if blockName != DIESEL else (_FACE_AXES[face if 0 <= face < 6 else 1], STATE_FACE)
+    turned = _CLOCKWISE[axis].get((states or {}).get(key))
+    return {key: turned} if turned else None
+
+
+def wrenchShrinks(blockName, part, clickY):
+    found = _INFO.get(blockName)
+    return found is not None and _PARTS[found[0]][0] == SINGLE and part != SINGLE and clickY >= 0.5
+
+
+def deployerStates(blockName, face):
+    if blockName == DIESEL:
+        return {STATE_FACE: DeployerPlayer.FACES[face]}
+    return {STATE_CARDINAL: DeployerPlayer.facingOf(face)}
 
 
 def growPlan(basePart, variant, column):
@@ -98,6 +129,14 @@ DYE_COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pin
               "blue", "brown", "green", "red", "black")
 DYES = dict(("minecraft:%s_dye" % name, index) for index, name in enumerate(DYE_COLORS))
 SOUL_BLOCKS = frozenset(("minecraft:soul_sand", "minecraft:soul_soil"))
+DYE_NAMES = ("白色", "橙色", "品红色", "淡蓝色", "黄色", "黄绿色", "粉红色", "灰色", "淡灰色", "青色", "紫色", "蓝色", "棕色", "绿色",
+             "红色", "黑色")
+
+
+def goggleRows(color, soul):
+    if soul and not 0 <= color < len(DYE_NAMES):
+        return [{"label": "", "value": "样式：灵魂"}]
+    return [{"label": "", "value": "颜色：" + DYE_NAMES[color if 0 <= color < len(DYE_NAMES) else -1]}]
 
 
 def stackHeight(basePart, above):

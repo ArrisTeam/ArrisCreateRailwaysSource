@@ -9,5 +9,6 @@ _b2 = ModuleBinding('Content.Server.Train.RailwayManager')
 
 sessionTrainId = _b0.bind('sessionTrainId')
 UNLIMITED_RANGE_RULES = _b0.bind('UNLIMITED_RANGE_RULES')
+_sessions = _b0.bind('_sessions')
 tryToParkNearby = _b1.bind('tryToParkNearby')
 MANAGER = _b2.bind('MANAGER')

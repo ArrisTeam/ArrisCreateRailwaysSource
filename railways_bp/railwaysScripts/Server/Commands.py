@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
 
-from ..CreateSDK.Handcars import MANAGER
+from ..CreateSDK.Handcars import MANAGER, hasTag
 from ..CreateSDK.TrackCouplers import splitTrain
+from ..CreateSDK.TrainPicking import forwardFromYawPitch, initialYawOf, lookDirection, poseOf, rayHitsBlock
 from ..QuModLibs.Server import levelId, serverApi
-from ..Shared import Commands, Configs, Palettes
+from ..Shared import Commands, Configs, Handcars, Palettes
 from .Configs import option, setOption
 from .EventListen import listenServerEvent
 from .Repainting import _target
 
 compFactory = serverApi.GetEngineCompFactory()
+CARRIAGE_EXTENT = 64.0
 
 
 def registerCommands(ctx):
@@ -52,6 +54,59 @@ def trainUuid(params, origin):
     return Commands.text("train_uuid.success", name, str(found[0].id), len(found)), False
 
 
+def _cellsOf(carriage):
+    contraption = carriage.contraption or {}
+    for snap in list(contraption.get("blockSnapshots") or ()) + list(contraption.get("actorSnapshots") or ()):
+        if snap.get("relPos") is not None:
+            yield snap["relPos"]
+
+
+def carriageHit(carriage, eye, look, reach):
+    pose = poseOf(carriage)
+    if pose is None:
+        return None
+    pivot, angle, pitch = pose
+    if sum((eye[i] - pivot[i]) ** 2 for i in range(3)) > (reach + CARRIAGE_EXTENT) ** 2:
+        return None
+    initialYaw = initialYawOf(carriage)
+    before = forwardFromYawPitch(initialYaw, 0.0)
+    now = forwardFromYawPitch(initialYaw - angle, pitch)
+    best = None
+    for cell in _cellsOf(carriage):
+        hit = rayHitsBlock(eye, look, pivot, before, now, cell, reach if best is None else best)
+        if hit is not None and (best is None or hit < best):
+            best = hit
+    return best
+
+
+def _ownerName(train):
+    owner = getattr(train, "owner", None)
+    if not owner or owner not in (serverApi.GetPlayerList() or ()):
+        return Commands.text("identify.no_owner")
+    return Commands.plain(compFactory.CreateName(owner).GetName() or "") or Commands.text("identify.no_owner")
+
+
+def identifyTrain(params, origin):
+    playerId = (origin or {}).get("entityId")
+    if not playerId:
+        return Commands.text("player_only"), True
+    eye, rot = compFactory.CreatePos(playerId).GetPos(), compFactory.CreateRot(playerId).GetRot()
+    dimensionId = compFactory.CreateDimension(playerId).GetEntityDimensionId()
+    best = ()
+    if eye and rot:
+        look = lookDirection(float(rot[0]), float(rot[1]))
+        for train in list(MANAGER.trains.values()):
+            for carriage in train.carriages:
+                if int(carriage.dimension) != dimensionId:
+                    continue
+                hit = carriageHit(carriage, eye, look, Commands.IDENTIFY_REACH)
+                if hit is not None and (not best or hit < best[0]):
+                    best = (hit, train)
+    if not best:
+        return Commands.text("identify.missing"), True
+    return Commands.text("identify.success", _trainName(best[1]), str(best[1].id), _ownerName(best[1])), False
+
+
 def _findTrain(key):
     train = MANAGER.trains.get(key)
     if train is not None:
@@ -68,10 +123,12 @@ def splitTrainCommand(params, origin):
     train = _findTrain(key)
     if train is None:
         return Commands.text("split.none"), True
+    if hasTag(train, Handcars.TAG):
+        return Commands.text("split.failed", Commands.text("split.handcar")), True
     if len(train.carriages) <= count:
         return Commands.text("split.failed", Commands.text("split.too_short")), True
     if splitTrain(train, count) is train:
-        return Commands.text("split.failed", Commands.text("split.too_short")), True
+        return Commands.text("split.failed", Commands.text("split.not_loaded")), True
     return Commands.text("split.success", _trainName(train)), False
 
 
@@ -158,18 +215,21 @@ def configCommand(params, origin):
     if word is None or str(word).strip() == "":
         return _line(key), False
     if str(word).strip().lower() == Configs.RESET:
-        setOption(key, None)
+        if not setOption(key, None):
+            return Configs.text("not_saved", key), True
         return Configs.text("reset", key, Configs.show(Configs.default(key))), False
     value, error = Configs.commandValue(key, word, params[2] if len(params) > 2 else None)
     if error is not None:
         return error, True
-    setOption(key, value)
+    if not setOption(key, value):
+        return Configs.text("not_saved", key), True
     return Configs.text("set", key, Configs.show(value)), False
 
 
 _HANDLERS = {
     Commands.CONFIG: configCommand,
     Commands.TRAIN_UUID: trainUuid,
+    Commands.IDENTIFY_TRAIN: identifyTrain,
     Commands.SPLIT_TRAIN: splitTrainCommand,
     Commands.FILL_PAINT: fillPaint,
     Commands.COUNT_PAINT: countPaint,
@@ -178,4 +238,3 @@ _HANDLERS = {
 
 def addHandler(sub, handler):
     _HANDLERS[sub] = handler
-

@@ -7,6 +7,8 @@ STATE_WINDOWED = "railways:windowed"
 TOP_SUFFIX = "_top"
 WRENCH = "create:wrench"
 MAIN_DOOR = "create:train_door"
+MODE_COUNT = 4
+CLIPBOARD_KEYS = ("SlidingDoorMode",)
 
 FOLDS = dict((Palettes.blockOf(kind, color), folds) for kind, folds in KINDS for color in Palettes.COLORS)
 LOWER_BLOCKS = frozenset(FOLDS)
@@ -21,6 +23,19 @@ def actorEntity(lowerName):
 
 def isDoor(blockName):
     return blockName in LOWER_BLOCKS or blockName in LOWER_OF
+
+
+def clipboardValue(mode):
+    return {CLIPBOARD_KEYS[0]: {"Value": int(mode), "Row": 0}}
+
+
+def clipboardMode(values):
+    entry = (values or {}).get(CLIPBOARD_KEYS[0])
+    if not isinstance(entry, dict) or "Row" not in entry or isinstance(entry.get("Value"), bool):
+        return None
+    if not isinstance(entry.get("Value"), (int, float)) or entry["Value"] != entry["Value"]:
+        return None
+    return int(max(0, min(MODE_COUNT - 1, entry["Value"])))
 
 
 def paintTarget(pos, blockName):

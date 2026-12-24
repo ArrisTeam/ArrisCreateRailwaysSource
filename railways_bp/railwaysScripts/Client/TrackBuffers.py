@@ -4,7 +4,7 @@ from ..CreateSDK.ClientInteractions import isShifting, registerBlockUseIntercept
 from ..CreateSDK.Ecs import System, registerSystem
 from ..QuModLibs.Client import clientApi
 from ..Shared import TrackBuffers
-from ..Shared.TrackBufferEcs import COMPONENT, registerBlocks
+from ..Shared.TrackBufferEcs import COMPONENT, registerBlocks, replaceMountedTiles
 from .Switches import push
 
 SYSTEM_PRIORITY = 547
@@ -15,6 +15,17 @@ def registerTrackBuffersClient(ctx):
     registerBlocks(ctx.ext)
     registerBlockUseInterceptor(_claims)
     registerSystem("ClientWorld", priority=SYSTEM_PRIORITY)(RailwaysTrackBufferVisualSystem)
+    if replaceMountedTiles(ctx):
+        ctx.ext.contraptions.registerMountedVisual(list(TrackBuffers.BLOCKS), mountedProvider)
+
+
+def mountedProvider(view):
+    look = view.data or {}
+    yaw = TrackBuffers.facingBoneYaw(str((view.states or {}).get(TrackBuffers.STATE_FACING, "north")))
+    return [{"entityType": TrackBuffers.mountedEntityOf(view.blockName), "core": (0.0, yaw, 0.0),
+             "molang": {"query.mod.bf_style": float(look.get("style", 0)), "query.mod.bf_color": float(look.get("color", -1)),
+                        "query.mod.bf_planks": float(look.get("planks", 0)),
+                        "query.mod.bf_ud": 1.0 if look.get("hanging") else 0.0}}]
 
 
 def _claims(args):

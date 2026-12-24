@@ -15,6 +15,7 @@ class RailwaysSemaphoreComponent(Component):
     facing = Field(default="south", synced=True)
     flipped = Field(default=False, synced=True)
     upsideDown = Field(default=False, synced=True)
+    spread = Field(default=-1, persistent=True)
 
 
 class RailwaysSemaphoreWrenchBehaviour(WrenchableBehaviour):
@@ -37,3 +38,14 @@ def registerBlocks(ext):
     ext.registerComponent(RailwaysSemaphoreComponent)
     ext.registerBlock(SEMAPHORE, components=[(RailwaysSemaphoreComponent,)],
                       behaviours=[(RailwaysSemaphoreWrenchBehaviour,)])
+
+
+def replaceMountedTile(ctx):
+    if not (ctx.hasCapability("contraption_mounted_visuals") and ctx.hasCapability("contraption_palette_block_poses")):
+        return False
+    ctx.ext.contraptions.registerPaletteBlockPose([SEMAPHORE], _hiddenTile)
+    return True
+
+
+def _hiddenTile(states):
+    return {"hidden": True}

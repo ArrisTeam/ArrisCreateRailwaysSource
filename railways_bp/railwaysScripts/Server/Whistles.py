@@ -2,6 +2,7 @@
 
 import uuid
 
+from ..ArrisKit.Server.Cooldown import checkCooldown
 from ..ArrisKit.Server.PlayerItems import giveItemToPlayer
 from ..ArrisKit.Server.WorldFx import playWorldSound
 from ..CreateSDK.Ecs import System, registerSystem
@@ -11,17 +12,20 @@ from ..CreateSDK.ServerWorldAccess import ServerWorld
 from ..CreateSDK.Whistles import (MANAGER, MESSAGES, STATION_BLOCK, _lookVec, _tip, addSeatItemHandler, getNearestTrackAxis,
                                   getShapeAt, isShifting, makeScheduleItem, newEntry, newInstruction, newSchedule,
                                   playControllerClickSound, playDenySound, seatRidersOf, withGraphLocation)
+from ..CreateSDK.Wrenching import mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..QuModLibs.Systems.Loader.Server import LoaderSystem
 from ..Shared import Conductors, Whistles
 from ..Shared.WhistleEcs import COMPONENT, STATION_POINT
 from .Configs import option
-from .Conductors import refreshScheduleFlag
+from .Conductors import mobLoot, refreshScheduleFlag
 from .EventListen import listenServerEvent
+from .HandSwing import swing
 
 compFactory = serverApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 41
 DEPLOYER_PRIORITY = 90
+USE_COOLDOWN = 0.25
 COLOR_KEY = "railways:color"
 _AIR = "minecraft:air"
 _pending = {}
@@ -97,13 +101,21 @@ def bind(playerId, train, conductorId):
     if option("mustOwnBoundTrain") and not _owns(train, playerId):
         _tip(playerId, "§c" + Whistles.text("not_owner"))
         return True
-    binding = {"train": str(train.id), "conductor": conductorKey(conductorId), "color": _colorOf(conductorId)}
-    compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(Whistles.withBinding(item, binding, train.name), playerId)
+    compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(boundWhistle(item, train, conductorId), playerId)
     _tip(playerId, Whistles.text("set"))
+    ringBell(conductorId)
+    return True
+
+
+def boundWhistle(item, train, conductorId):
+    binding = {"train": str(train.id), "conductor": conductorKey(conductorId), "color": _colorOf(conductorId)}
+    return Whistles.withBinding(item, binding, train.name)
+
+
+def ringBell(conductorId):
     foot = _pos(conductorId)
     if foot:
         playWorldSound(Whistles.BELL_SOUND, foot, _dimension(conductorId), 0.5, 1.1)
-    return True
 
 
 def trainRidden(entityId):
@@ -117,7 +129,7 @@ def trainRidden(entityId):
 
 def _onInteract(args):
     entityId, playerId = args.get("interactEntityId"), args.get("playerId")
-    if not entityId or not playerId or not isConductor(entityId):
+    if not entityId or not playerId or args.get("cancel") or not isConductor(entityId):
         return
     from .ConductorToolbox import carrying
 
@@ -145,16 +157,19 @@ def holdSchedule(entityId, schedule):
     refreshScheduleFlag(entityId)
 
 
+def takeHeldSchedules(entityId):
+    items = [makeScheduleItem(schedule) for schedule in heldSchedules(entityId)]
+    if items:
+        compFactory.CreateExtraData(entityId).CleanExtraData(Whistles.SCHEDULES_KEY)
+        refreshScheduleFlag(entityId)
+    return items
+
+
 def returnHeldSchedules(entityId, playerId):
-    held = heldSchedules(entityId)
-    if not held:
-        return False
-    dimensionId = _dimension(playerId)
-    for schedule in held:
-        giveItemToPlayer(playerId, makeScheduleItem(schedule), dimensionId)
-    compFactory.CreateExtraData(entityId).CleanExtraData(Whistles.SCHEDULES_KEY)
-    refreshScheduleFlag(entityId)
-    return True
+    items = takeHeldSchedules(entityId)
+    for item in items:
+        giveItemToPlayer(playerId, item, _dimension(playerId))
+    return bool(items)
 
 
 def _onDie(args):
@@ -162,9 +177,11 @@ def _onDie(args):
     if not isConductor(entityId):
         return
     foot = _pos(entityId)
-    if not foot:
+    schedules = heldSchedules(entityId)
+    if not foot or not schedules:
         return
-    for schedule in heldSchedules(entityId):
+    compFactory.CreateExtraData(entityId).CleanExtraData(Whistles.SCHEDULES_KEY)
+    for schedule in schedules if mobLoot() else ():
         LoaderSystem.getSystem().CreateEngineItemEntity(makeScheduleItem(schedule), _dimension(entityId),
                                                         (foot[0], foot[1] + 0.5, foot[2]))
 
@@ -179,29 +196,32 @@ def liveConductor(key):
 
 
 def _onItemUseOn(args):
-    if args.get("ret"):
-        return
-    item = args.get("itemDict") or {}
-    if item.get("newItemName") != Whistles.ITEM:
+    if args.get("ret") or (args.get("itemDict") or {}).get("newItemName") != Whistles.ITEM:
         return
     playerId = args.get("entityId")
+    item = _carried(playerId) if playerId else None
+    if item is None or item.get("newItemName") != Whistles.ITEM or not mayBuild(serverApi, playerId):
+        return
     dimensionId = int(args.get("dimensionId", 0) or 0)
     pos = (int(args.get("x", 0)), int(args.get("y", 0)), int(args.get("z", 0)))
-    if not playerId:
-        return
     if isShifting(playerId):
         if Whistles.bindingOf(item) is not None:
             args["ret"] = True
             compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(Whistles.cleared(item), playerId)
             _tip(playerId, Whistles.text("clear"))
             playControllerClickSound(pos, 0.5, dimensionId=dimensionId)
+            swing(playerId)
         return
     station = args.get("blockName") == STATION_BLOCK
     shape = None if station else getShapeAt(dimensionId, pos)
     if not station and shape is None:
         return
     args["ret"] = True
+    if not checkCooldown(playerId, "railways_whistle", USE_COOLDOWN):
+        return
     playWorldSound(Whistles.WHISTLE_SOUND, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5), dimensionId, 0.3, 1.0)
+    if Whistles.bindingOf(item) is not None:
+        swing(playerId)
     blow(playerId, item, dimensionId, pos, shape)
 
 
@@ -329,8 +349,7 @@ def _bindToPresent(ctx, item, train):
     conductorId = firstConductor(train)
     if conductorId is None:
         return item
-    binding = {"train": str(train.id), "conductor": conductorKey(conductorId), "color": _colorOf(conductorId)}
-    bound = Whistles.withBinding(item, binding, train.name)
+    bound = boundWhistle(item, train, conductorId)
     if ctx.deployerConsume is not None and ctx.deployerGive is not None:
         ctx.deployerConsume(int(item.get("count", 1) or 1))
         ctx.deployerGive(bound)
@@ -407,9 +426,16 @@ def tickFlag(entity, lazy):
                                                          entity.dimensionId)
 
 
+def _seatsUnsettled(carriage):
+    return bool(carriage.serialisedPassengers or carriage.mountingPassengers or carriage.portalPlayers
+                or carriage.presentInMultipleDimensions())
+
+
 def scanConductors(trains):
     for train in trains:
         for carriage in train.carriages:
+            if _seatsUnsettled(carriage):
+                continue
             riders = seatRidersOf(carriage)
             if riders is None:
                 continue

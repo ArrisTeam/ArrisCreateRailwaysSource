@@ -17,7 +17,7 @@ COPYCAT_HEADSTOCKS = tuple("railways:copycat_" + style for style in HEADSTOCK_ST
 _COPYCATS = frozenset(COPYCAT_HEADSTOCKS)
 UPSIDE_DOWN_BLOCKS = HEADSTOCKS | _COPYCATS
 PLACED = ALL | _COPYCATS
-PICKAXE_OR_AXE = (ALL - frozenset(COUPLERS)) | _COPYCATS
+PICKAXE_OR_AXE = ALL - frozenset(COUPLERS)
 
 STATE_FACING = "minecraft:cardinal_direction"
 STATE_UPSIDE_DOWN = "railways:upside_down"
@@ -26,6 +26,15 @@ STATE_COLOR = "railways:color"
 STATE_PLANKS = "railways:planks"
 HORIZONTAL = ("north", "south", "west", "east")
 COPYCAT_SHAPE_STATES = ((STATE_UPSIDE_DOWN, (False, True)), (STATE_FACING, HORIZONTAL))
+
+
+def shapeOptions(ctx):
+    options = {"states": COPYCAT_SHAPE_STATES}
+    if ctx.hasCapability("copycat_build_only_shapes"):
+        options["buildOnly"] = True
+    return options
+
+
 FACE_NAMES = ("down", "up", "north", "south", "west", "east")
 _OPPOSITE = {"north": "south", "south": "north", "west": "east", "east": "west"}
 _CLOCKWISE = {"north": "east", "east": "south", "south": "west", "west": "north"}

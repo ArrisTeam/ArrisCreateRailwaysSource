@@ -13,6 +13,9 @@ OPEN_TICKS = 10.0
 OPEN_SLIDE = 10.0
 TITLE_OFFSET = -80.0
 TIP_FROM_BOTTOM = 68.0
+POINT_MIN_SQR, POINT_MAX_SQR = 25.0, 10000.0
+SCROLL_SQR = 150.0
+SCROLL_TRIES = 10
 
 PALETTE_CATEGORIES = (
     ("base", ("riveted_locometal", "slashed_locometal", "locometal_vent", "flat_riveted_locometal",
@@ -87,6 +90,23 @@ def slotCount(size):
 
 def openProgress(seconds):
     return min(1.0, max(0.0, seconds * 20.0 / OPEN_TICKS))
+
+
+def pointedSlot(dx, dy, count):
+    if not POINT_MIN_SQR < dx * dx + dy * dy < POINT_MAX_SQR:
+        return None
+    step = 360.0 / count
+    degrees = int(math.floor(math.degrees(math.atan2(dy, dx)) + 360 + 180 - (90 - 1.5 * step))) % 360
+    return int(degrees // step)
+
+
+def scrolledSlot(slot, delta, count, size):
+    slot = (slot - delta) % count
+    for _ in range(SCROLL_TRIES):
+        if slot < size:
+            break
+        slot = (slot - delta) % count
+    return slot
 
 
 def slotOffset(index, count, progress=1.0):

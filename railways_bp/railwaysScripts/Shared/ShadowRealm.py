@@ -47,7 +47,7 @@ def entryOf(train, name):
 
 
 def writeStore(store):
-    return {"json": json.dumps(store)}
+    return _plain(store)
 
 
 def readStore(stored):
@@ -61,6 +61,8 @@ def _plain(value):
         return dict((_plain(key), _plain(item)) for key, item in value.items())
     if isinstance(value, list):
         return [_plain(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_plain(item) for item in value)
     if type(value) is not str and isinstance(value, type(u"")):
         return value.encode("utf-8")
     return value

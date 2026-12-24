@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..CreateSDK.ScheduleInstructions import _cleanItem, _itemLabel, _text, limitWildcards, registerInstructionType
+from ..CreateSDK.ScheduleInstructionsServer import COMPLETED_HOOKS
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import ScheduleInstructions
 
@@ -20,8 +21,15 @@ def startRedstoneLink(runtime, data):
     return None
 
 
+def discardCompleted(runtime):
+    if runtime.isAutoSchedule:
+        runtime.discardSchedule()
+
+
 def registerScheduleInstructions(ctx):
     _ext[0] = ctx.ext
+    if ctx.hasCapability("train_schedule_completed_hook"):
+        COMPLETED_HOOKS.append(discardCompleted)
     registerInstructionType(ScheduleInstructions.WAYPOINT, ScheduleInstructions.waypointSpec(limitWildcards, _text))
     registerInstructionType(ScheduleInstructions.REDSTONE_LINK,
                             ScheduleInstructions.redstoneSpec(_cleanItem, _itemLabel, start=startRedstoneLink))

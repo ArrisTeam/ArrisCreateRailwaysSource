@@ -2,18 +2,21 @@
 
 from ..CreateSDK.DisplayLinks import SingleLineDisplaySource
 from ..CreateSDK.Ecs import System, registerSystem
+from ..CreateSDK.ItemUseOverrides import addItemUseOverrideBlocks
 from ..CreateSDK.ServerInteractions import _registerHandler, checkCooldown
 from ..CreateSDK.ServerWorldAccess import ServerWorld
 from ..CreateSDK.TrackSwitches import (MANAGER, EdgePointType, SingleBlockEntityEdgePoint, TrackNodeLocation,
                                        _TrackTargetPlacement, addCoexistingType, addStraightOnlyType, notifyTrains)
 from ..CreateSDK.TrackTargets import TARGETING_ITEMS
+from ..CreateSDK.Wrenching import _playWrenchRotateSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..QuModLibs.Systems.Loader.Server import LoaderSystem
 from ..Shared import Switches
-from ..Shared.SwitchEcs import COMPONENT, EXIT_BITS, registerBlocks
+from ..Shared.SwitchEcs import COMPONENT, EXIT_BITS, poseMountedTile, registerBlocks
 from .Configs import option
 from .EventListen import listenServerEvent
-from .NeighborPower import SLOW_TICKS, NeighborPower
+from .HandSwing import NO_SWING
+from .NeighborPower import SETTLE_TICKS, SLOW_TICKS, NeighborPower, unsure
 
 compFactory = serverApi.GetEngineCompFactory()
 WRENCH = "create:wrench"
@@ -207,29 +210,34 @@ def _relativeIndex(facing, direction):
     return _HORIZONTAL_INDEX[(direction + _HORIZONTAL.get(facing, 0)) % 4]
 
 
-def checkRedstoneInputs(entity, comp, point, recheck=True):
+def checkRedstoneInputs(entity, comp, point, recheck=True, settling=False):
     pos = tuple(int(v) for v in entity.blockPos)
-    powered = _neighbors.read(entity.id, pos, entity.dimensionId, recheck)
+    applyPower(entity, comp, point, _neighbors.read(entity.id, pos, entity.dimensionId, recheck), settling)
+
+
+def applyPower(entity, comp, point, power, settling=False):
     previous = int(comp.power or 0)
-    power = sum(1 << i for i, on in enumerate(powered) if on)
+    if previous & ~power:
+        power |= unsure(tuple(int(v) for v in entity.blockPos), entity.dimensionId, previous & ~power, settling)
     if power != previous:
         comp.power = power
-    if bool(comp.locked) != powered[1]:
-        comp.locked = powered[1]
+    locked = bool(power & 2)
+    if bool(comp.locked) != locked:
+        comp.locked = locked
     if point is None:
         return
-    point.locked = bool(comp.locked)
-    if not power & ~previous:
+    point.locked = locked
+    rising = power & ~previous
+    if settling or not rising:
         return
-    rising = [on and not (previous >> i) & 1 for i, on in enumerate(powered)]
-    facing = comp.facing
-    if rising[_relativeIndex(facing, 3)] or rising[_relativeIndex(facing, 1)]:
+    south, west, north, east = (rising >> _relativeIndex(comp.facing, direction) & 1 for direction in range(4))
+    if east or west:
         point.setSwitchState(Switches.NORMAL)
-    elif rising[_relativeIndex(facing, 2)]:
+    elif north:
         point.setSwitchState(Switches.REVERSE_RIGHT)
-    elif rising[_relativeIndex(facing, 0)]:
+    elif south:
         point.setSwitchState(Switches.REVERSE_LEFT)
-    elif rising[0]:
+    elif rising & 1:
         point.setSwitchState(Switches.nextStateFor(point.state, point.exitFlags()))
 
 
@@ -240,7 +248,11 @@ class RailwaysSwitchSystem(System):
         super(RailwaysSwitchSystem, self).__init__(world)
         self._tick = 0
         self._graphs = {}
-        self._seen = set()
+        self._ages = {}
+
+    def onEntityAdded(self, entity):
+        super(RailwaysSwitchSystem, self).onEntityAdded(entity)
+        self._ages[entity.id] = 0
 
     def update(self, dt=0):
         self._tick += 1
@@ -252,14 +264,19 @@ class RailwaysSwitchSystem(System):
         comp = entity.getComponent(COMPONENT)
         point = _switchOf(entity)
         phase = (self._tick + hash(entity.id)) % UPDATE_TICKS
-        first = entity.id not in self._seen
+        age = self._ages.get(entity.id, 0)
+        if age < SETTLE_TICKS:
+            self._ages[entity.id] = age + 1
+        first = age == 0
         if first or phase == 0:
-            self._seen.add(entity.id)
             facing = _facing(entity)
             if facing and comp.facing != facing:
                 comp.facing = facing
+        for power in _neighbors.noted(entity.id):
+            applyPower(entity, comp, point, power, age < SETTLE_TICKS)
         if first or phase % REDSTONE_TICKS == 0:
-            checkRedstoneInputs(entity, comp, point, first or (self._tick + hash(entity.id)) % SLOW_TICKS == 0)
+            checkRedstoneInputs(entity, comp, point, first or (self._tick + hash(entity.id)) % SLOW_TICKS == 0,
+                                age < SETTLE_TICKS)
         if point is None:
             if comp.state != Switches.NORMAL:
                 comp.state = Switches.NORMAL
@@ -278,24 +295,36 @@ class RailwaysSwitchSystem(System):
         if comp.exits != exits:
             comp.exits = exits
 
+    def _forget(self, entity):
+        self._ages.pop(entity.id, None)
+        _neighbors.forget(entity.id)
+        return self._graphs.pop(entity.id, None)
+
     def onEntityRemoved(self, entity):
         super(RailwaysSwitchSystem, self).onEntityRemoved(entity)
-        self._seen.discard(entity.id)
-        _neighbors.forget(entity.id)
-        graph = self._graphs.pop(entity.id, None)
+        graph = self._forget(entity)
         point = _switchOf(entity)
         if graph is not None and point is not None:
             point.setEdgesActive(graph)
+
+    def onEntitySilentRemoved(self, entity):
+        super(RailwaysSwitchSystem, self).onEntitySilentRemoved(entity)
+        self._forget(entity)
 
 
 def _facing(entity):
     states = compFactory.CreateBlockState(levelId).GetBlockStates(tuple(int(v) for v in entity.blockPos),
                                                                   entity.dimensionId) or {}
-    return states.get("minecraft:cardinal_direction")
+    return states.get(Switches.STATE_FACING)
+
+
+def _compAt(pos, dimensionId):
+    entity = ServerWorld().getEntityByPos(tuple(int(v) for v in pos), dimensionId)
+    return entity.getComponent(COMPONENT) if entity is not None else None
 
 
 def _isUse(ctx):
-    return ctx.blockName in Switches.BLOCKS and ctx.handItemName != WRENCH and ctx.handItemName not in Switches.BLOCKS
+    return ctx.blockName in Switches.BLOCKS and ctx.handItemName != WRENCH
 
 
 def _use(ctx):
@@ -312,6 +341,14 @@ def _use(ctx):
     return True
 
 
+def cycle(dimensionId, pos):
+    entity = ServerWorld().getEntityByPos(tuple(int(v) for v in pos), dimensionId)
+    if entity is None or entity.blockName not in Switches.BLOCKS:
+        return False
+    point = _switchOf(entity)
+    return point is not None and point.trySetSwitchState(Switches.nextStateFor(point.state, point.exitFlags()))
+
+
 def _onProjectileHit(args):
     if args.get("hitTargetType") != "BLOCK":
         return
@@ -320,32 +357,54 @@ def _onProjectileHit(args):
     pos = (int(args.get("blockPosX", 0)), int(args.get("blockPosY", 0)), int(args.get("blockPosZ", 0)))
     if (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId) or {}).get("name") not in Switches.BLOCKS:
         return
-    entity = ServerWorld().getEntityByPos(pos, dimensionId)
-    point = _switchOf(entity) if entity is not None else None
-    if point is not None and not point.locked:
-        point.setSwitchState(Switches.nextStateFor(point.state, point.exitFlags()))
+    cycle(dimensionId, pos)
     if compFactory.CreateEngineType(projectileId).GetEngineTypeStr() == ARROW:
         LoaderSystem.getSystem().DestroyEntity(projectileId)
 
 
 def _isWrench(ctx):
-    return (ctx.handItemName == WRENCH and not ctx.sneaking and Switches.BLOCKS.get(ctx.blockName, False))
+    return ctx.handItemName == WRENCH and not ctx.sneaking and ctx.blockName in Switches.BLOCKS
 
 
 def _wrench(ctx):
-    entity = ServerWorld().getEntityByPos(tuple(int(v) for v in ctx.blockPos), ctx.dimensionId)
+    if not mayBuild(serverApi, ctx.playerId):
+        return None
+    pos = tuple(int(v) for v in ctx.blockPos)
+    entity = ServerWorld().getEntityByPos(pos, ctx.dimensionId)
     comp = entity.getComponent(COMPONENT) if entity is not None else None
-    if comp is None:
+    if comp is None or not checkCooldown(ctx.playerId, ("railways_switch_wrench", pos, ctx.dimensionId)):
+        return NO_SWING
+    facing = _facing(entity) or comp.facing
+    if Switches.BLOCKS[ctx.blockName] and Switches.hitsAutoBox(facing, (ctx.clickX, ctx.clickY, ctx.clickZ)):
+        comp.autoMode = Switches.MANUAL if comp.autoMode == Switches.AUTO else Switches.AUTO
+        compFactory.CreateGame(levelId).SetOneTipMessage(ctx.playerId, MESSAGES[comp.autoMode])
         return True
-    if not checkCooldown(ctx.playerId, ("railways_switch_wrench", tuple(ctx.blockPos), ctx.dimensionId)):
-        return True
-    comp.autoMode = Switches.MANUAL if comp.autoMode == Switches.AUTO else Switches.AUTO
-    compFactory.CreateGame(levelId).SetOneTipMessage(ctx.playerId, MESSAGES[comp.autoMode])
+    turned = Switches.wrenchedFacing(facing, ctx.clickedFace)
+    if turned is not None and compFactory.CreateBlockState(levelId).SetBlockStates(pos, {Switches.STATE_FACING: turned},
+                                                                                   ctx.dimensionId):
+        comp.facing = turned
+        _playWrenchRotateSound(pos, dimensionId=ctx.dimensionId)
+    return True
+
+
+def _copySettings(ctx):
+    comp = _compAt(ctx["pos"], ctx["dimensionId"]) if ctx.get("entityId") is None else None
+    return {Switches.CLIPBOARD_KEY: Switches.clipboardData(comp.autoMode)} if comp is not None else None
+
+
+def _pasteSettings(ctx, values):
+    comp = _compAt(ctx["pos"], ctx["dimensionId"]) if ctx.get("entityId") is None else None
+    mode = Switches.clipboardMode(values.get(Switches.CLIPBOARD_KEY))
+    if comp is None or mode is None or not mayBuild(serverApi, ctx["playerId"]):
+        return False
+    if comp.autoMode != mode:
+        comp.autoMode = mode
     return True
 
 
 def registerSwitches(ctx):
     registerBlocks(ctx.ext)
+    poseMountedTile(ctx)
     EdgePointType.register(Switches.POINT_TYPE, RailwaysTrackSwitch)
     addCoexistingType(Switches.POINT_TYPE)
     addStraightOnlyType(Switches.POINT_TYPE, slopes=False)
@@ -353,10 +412,15 @@ def registerSwitches(ctx):
         TARGETING_ITEMS[block] = Switches.POINT_TYPE
         type("RailwaysSwitchPlacement_" + block.split(":")[1], (_TrackTargetPlacement,),
              {"BLOCK_ID": block, "maxRange": _placementRange})
+    _neighbors.connect(ctx, Switches.BLOCKS)
     registerSystem("ServerWorld", priority=SYSTEM_PRIORITY)(RailwaysSwitchSystem)
     _registerHandler(80, _isWrench, _wrench)
     _registerHandler(0, _isUse, _use, True)
+    if ctx.hasCapability("item_use_override_blocks"):
+        addItemUseOverrideBlocks(sorted(Switches.BLOCKS))
     listenServerEvent("ProjectileDoHitEffectEvent", _onProjectileHit)
+    if ctx.hasCapability("clipboard_settings"):
+        ctx.ext.clipboard.registerSettings(Switches.BRASS_SWITCH, (Switches.CLIPBOARD_KEY,), _copySettings, _pasteSettings)
     if ctx.hasCapability("display_sources"):
         ctx.ext.display.registerSource(Switches.SOURCE_ID, RailwaysSwitchDisplaySource())
         for block in Switches.BLOCKS:

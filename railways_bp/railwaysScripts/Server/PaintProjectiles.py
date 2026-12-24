@@ -4,15 +4,17 @@ from ..ArrisKit.Server.PlayerItems import giveItemToPlayer
 from ..CreateSDK.Log import diagnostic
 from ..CreateSDK.Replaceable import VANILLA_REPLACEABLE_BLOCKS
 from ..QuModLibs.Server import levelId, serverApi
-from ..Shared import Doors, PaintProjectiles
-from .CopycatPaint import copycatMaterial, repaintCopycat
+from ..Shared import Doors, PaintProjectiles, TrackCasing
+from .CopycatPaint import bindHost, copycatMaterial, repaintCopycat
 from .HingedDoors import repaintOtherHalf
+from .Repainting import doorHalf
 
 compFactory = serverApi.GetEngineCompFactory()
 _CREATIVE = 1
 
 
 def registerProjectiles(ctx):
+    bindHost(ctx)
     result = ctx.ext.potatoCannon.registerAmmoType(PaintProjectiles.AMMO_TYPE, PaintProjectiles.ammoSpec())
     if not (result or {}).get("ok"):
         diagnostic("paint pitcher ammo not registered: %s" % (result or {}).get("error"))
@@ -51,9 +53,15 @@ def _onImpact(ctx):
     color = PaintProjectiles.paintColor((ctx.get("item") or {}).get("newItemName"))
     if block is None or color is None:
         return False
+    dimensionId = ctx.get("dimension")
     hitPos = (int(block[0]), int(block[1]), int(block[2]))
-    splash(ctx.get("dimension"), hitPos, ctx.get("face"), color, PaintProjectiles.payloadLevels(ctx.get("payload")))
+    hitPos, _name = doorHalf(hitPos, dimensionId, _nameAt(hitPos, dimensionId))
+    splash(dimensionId, hitPos, ctx.get("face"), color, PaintProjectiles.payloadLevels(ctx.get("payload")))
     return True
+
+
+def _nameAt(pos, dimensionId):
+    return (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId) or {}).get("name")
 
 
 def splash(dimensionId, hitPos, face, color, levels):
@@ -75,6 +83,8 @@ def splash(dimensionId, hitPos, face, color, levels):
         material = copycatMaterial(pos, dimensionId, old.get("name"))
         if material is not None:
             return repaintCopycat(pos, dimensionId, material, name)
+        if old.get("name") == name:
+            return False
         if not blockInfo.SetBlockNew(pos, {"name": name, "aux": old.get("aux", 0)}, 0, dimensionId):
             return False
         other = repaintOtherHalf(pos, dimensionId, old.get("name"), name)
@@ -89,6 +99,8 @@ def splash(dimensionId, hitPos, face, color, levels):
     newName, hitColor = PaintProjectiles.hitRepaint(paintName(paintPos), color)
     if levels <= 0:
         return painted
+    if lowerName in Doors.TOP_OF:
+        blockAt((paintPos[0], paintPos[1] + 1, paintPos[2]))
     if newName is not None and repaint(paintPos, newName):
         painted += 1
         if painted >= levels:
@@ -105,4 +117,4 @@ def splash(dimensionId, hitPos, face, color, levels):
 
 
 def _replaceable(blockName):
-    return not blockName or blockName in VANILLA_REPLACEABLE_BLOCKS
+    return not blockName or blockName == TrackCasing.COLLISION or blockName in VANILLA_REPLACEABLE_BLOCKS

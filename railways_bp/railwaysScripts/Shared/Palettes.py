@@ -37,10 +37,31 @@ _LOOKUP = dict((blockOf(style, color), (style, color)) for style in STYLES for c
 BLOCKS = frozenset(_LOOKUP)
 CUBE_BLOCKS = frozenset(blockOf(style, color) for style in CUBE_STYLES for color in COLORS)
 
+WRENCH = "create:wrench"
+STATE_FACE = "minecraft:block_face"
+STATE_CARDINAL = "minecraft:cardinal_direction"
+_CLOCKWISE = {"north": "east", "east": "south", "south": "west", "west": "north"}
+_FACE_STYLES = tuple(style for style in CUBE_STYLES if style.endswith(("_pillar", "_smokebox", "_window")))
+_STRIPE_STYLES = tuple(style for style in CUBE_STYLES if style.startswith("hazard_stripes_"))
+HAZARD_STRIPES = frozenset(blockOf(style, color) for style in _STRIPE_STYLES for color in COLORS)
+ORIENTED_BLOCKS = HAZARD_STRIPES | frozenset(blockOf(style, color) for style in _FACE_STYLES for color in COLORS)
+
 
 def registerCopycatMaterials(ctx):
     from ..CreateSDK.Copycats import limitNamespaceMaterials
     limitNamespaceMaterials(NAMESPACE, CUBE_BLOCKS)
+
+
+def deployedStates(blockName, face):
+    from . import DeployerPlayer
+    if blockName in HAZARD_STRIPES:
+        return {STATE_CARDINAL: DeployerPlayer.facingOf(int(face))}
+    return {STATE_FACE: DeployerPlayer.FACES[int(face)]} if blockName in ORIENTED_BLOCKS else {}
+
+
+def wrenchedStripes(states, face):
+    turned = _CLOCKWISE.get(states.get(STATE_CARDINAL)) if face in (0, 1) else None
+    return {STATE_CARDINAL: turned} if turned else None
 
 
 def styleOf(blockName):

@@ -972,6 +972,7 @@ item.railways:benchcart.name=Minecart with Workbench
 entity.railways:benchcart.name=Minecart with Workbench
 tile.railways:semaphore.name=Semaphore
 entity.railways:conductor.name=Conductor
+action.interact.railways_conductor=Interact
 tile.railways:locometal_boiler.name=Locometal Boiler
 tile.railways:brown_locometal_boiler.name=Brown Locometal Boiler
 tile.railways:maroon_locometal_boiler.name=Maroon Locometal Boiler

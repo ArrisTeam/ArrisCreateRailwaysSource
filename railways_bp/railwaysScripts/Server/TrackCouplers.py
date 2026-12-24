@@ -11,11 +11,13 @@ from ..CreateSDK.TrackCouplers import (AXES, EMPTY, MANAGER, DisplaySource, Edge
                                        combineTrains, createEdgePoint, findPoint, forget, getShapeAt, globalTargetPos,
                                        notifyTrains, splitTrain, text, toText)
 from ..CreateSDK.TrackTargets import TARGETING_ITEMS
+from ..CreateSDK.Wrenching import mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Handcars, TrackCouplers
 from ..Shared.TrackCouplerEcs import COMPONENT, SECONDARY, registerBlocks, registerValueBoxes
 from .Configs import option
-from .NeighborPower import SLOW_TICKS, NeighborPower
+from .HandSwing import NO_SWING
+from .NeighborPower import ALL_SIDES, SETTLE_TICKS, SLOW_TICKS, NeighborPower, unsure
 
 compFactory = serverApi.GetEngineCompFactory()
 WRENCH = "create:wrench"
@@ -24,6 +26,7 @@ SYSTEM_PRIORITY = 41
 LAZY_TICKS = 10
 OK_EVERY = 6
 REDSTONE_TICKS = 2
+OFF_DELAY = 4
 _neighbors = NeighborPower()
 
 
@@ -213,7 +216,8 @@ def _onPoint(point, target):
         nodes = (first.node1, first.node2, second.node1, second.node2)
         isPrimary = any(node is not None and point.isPrimary(node) for node in nodes)
         graph = carriage.train.graph
-        return TrackCouplers.wheelOnPoint(isPrimary, (first.getPosition(graph), second.getPosition(graph)), target)
+        return TrackCouplers.wheelOnPoint(isPrimary, (first.getPosition(graph), second.getPosition(graph)), target,
+                                          bogey.isUpsideDown())
     return onPoint
 
 
@@ -292,7 +296,16 @@ class RailwaysTrackCouplerSystem(System):
     def __init__(self, world):
         super(RailwaysTrackCouplerSystem, self).__init__(world)
         self._tick = 0
-        self._seen = set()
+        self._ages = {}
+        self._offAt = {}
+        self._signals = {}
+
+    def onEntityAdded(self, entity):
+        super(RailwaysTrackCouplerSystem, self).onEntityAdded(entity)
+        self._ages[entity.id] = 0
+        comp, mode = entity.getComponent(COMPONENT), _mode(entity)
+        if mode is not None and comp.mode != mode:
+            comp.mode = mode
 
     def update(self, dt=0):
         self._tick += 1
@@ -301,26 +314,49 @@ class RailwaysTrackCouplerSystem(System):
                 self._tickCoupler(entity)
 
     def _tickCoupler(self, entity):
-        comp = entity.getComponent(COMPONENT)
         phase = (self._tick + hash(entity.id)) % (LAZY_TICKS * OK_EVERY)
         if phase % LAZY_TICKS == 0:
             refresh(entity, phase == 0)
         ensureSecondary(entity)
-        if phase % REDSTONE_TICKS:
-            return
-        recheck = phase % SLOW_TICKS == 0 or entity.id not in self._seen
-        self._seen.add(entity.id)
-        powered = any(_neighbors.read(entity.id, tuple(int(v) for v in entity.blockPos), entity.dimensionId, recheck))
-        if powered == bool(comp.powered):
-            return
-        comp.powered = powered
-        if powered:
-            operate(entity)
+        age = self._ages.get(entity.id, 0)
+        if age < SETTLE_TICKS:
+            self._ages[entity.id] = age + 1
+        self._redstone(entity, entity.getComponent(COMPONENT), phase, age)
+
+    def _redstone(self, entity, comp, phase, age):
+        pos, settling = tuple(int(v) for v in entity.blockPos), age < SETTLE_TICKS
+        for lit in _neighbors.noted(entity.id):
+            self._hear(entity, comp, pos, lit, settling, self._tick - 1)
+        if self._offAt.get(entity.id, self._tick + 1) <= self._tick:
+            del self._offAt[entity.id]
+            if not self._signals[entity.id]:
+                comp.powered = False
+        if age == 0 or comp.powered or phase % REDSTONE_TICKS == 0:
+            lit = _neighbors.read(entity.id, pos, entity.dimensionId, age == 0 or phase % SLOW_TICKS == 0)
+            self._hear(entity, comp, pos, lit, settling, self._tick)
+
+    def _hear(self, entity, comp, pos, lit, settling, at):
+        signal = self._signals[entity.id] = lit != 0 or comp.powered and unsure(pos, entity.dimensionId, ALL_SIDES, settling) != 0
+        if signal and not comp.powered:
+            comp.powered = True
+            if not settling:
+                operate(entity)
+        elif comp.powered and not signal:
+            self._offAt.setdefault(entity.id, at + OFF_DELAY)
+
+    def _forget(self, entity):
+        self._ages.pop(entity.id, None)
+        self._offAt.pop(entity.id, None)
+        self._signals.pop(entity.id, None)
+        _neighbors.forget(entity.id)
+
+    def onEntitySilentRemoved(self, entity):
+        super(RailwaysTrackCouplerSystem, self).onEntitySilentRemoved(entity)
+        self._forget(entity)
 
     def onEntityRemoved(self, entity):
         super(RailwaysTrackCouplerSystem, self).onEntityRemoved(entity)
-        self._seen.discard(entity.id)
-        _neighbors.forget(entity.id)
+        self._forget(entity)
         point = _secondaryOf(entity)
         if point is not None:
             point.blockEntityRemoved(tuple(entity.blockPos), False)
@@ -331,11 +367,13 @@ def _isWrench(ctx):
 
 
 def _wrench(ctx):
+    if not mayBuild(serverApi, ctx.playerId):
+        return None
     pos = tuple(int(v) for v in ctx.blockPos)
     entity = ServerWorld().getEntityByPos(pos, ctx.dimensionId)
     comp = entity.getComponent(COMPONENT) if entity is not None else None
     if comp is None or not checkCooldown(ctx.playerId, ("railways_coupler_wrench", pos, ctx.dimensionId)):
-        return True
+        return NO_SWING
     mode = TrackCouplers.nextMode(_mode(entity) or comp.mode)
     if compFactory.CreateBlockState(levelId).SetBlockStates(pos, {TrackCouplers.STATE_MODE: mode}, ctx.dimensionId):
         comp.mode = mode
@@ -355,6 +393,22 @@ def onSetSpacing(blockPos, dimensionId, value, playerId):
     return True
 
 
+def _copySettings(ctx):
+    entity = ServerWorld().getEntityByPos(tuple(ctx["pos"]), ctx["dimensionId"]) if ctx.get("entityId") is None else None
+    comp = entity.getComponent(COMPONENT) if entity is not None else None
+    return {TrackCouplers.CLIPBOARD_KEY: TrackCouplers.clipboardData(comp.spacing)} if comp is not None else None
+
+
+def _pasteSettings(ctx, values):
+    spacing = TrackCouplers.clipboardSpacing(values.get(TrackCouplers.CLIPBOARD_KEY))
+    entity = ServerWorld().getEntityByPos(tuple(ctx["pos"]), ctx["dimensionId"]) if ctx.get("entityId") is None else None
+    if spacing is None or entity is None or entity.getComponent(COMPONENT) is None \
+            or not mayBuild(serverApi, ctx["playerId"]):
+        return False
+    onSetSpacing(ctx["pos"], ctx["dimensionId"], spacing, ctx["playerId"])
+    return True
+
+
 def registerTrackCouplers(ctx):
     registerBlocks(ctx.ext)
     EdgePointType.register(TrackCouplers.POINT_TYPE, RailwaysTrackCoupler)
@@ -363,9 +417,12 @@ def registerTrackCouplers(ctx):
     addOccupiedType(TrackCouplers.POINT_TYPE)
     TARGETING_ITEMS[TrackCouplers.BLOCK] = TrackCouplers.POINT_TYPE
     type("RailwaysTrackCouplerPlacement", (_TrackTargetPlacement,), {"BLOCK_ID": TrackCouplers.BLOCK})
+    _neighbors.connect(ctx, (TrackCouplers.BLOCK,))
     registerSystem("ServerWorld", priority=SYSTEM_PRIORITY)(RailwaysTrackCouplerSystem)
     _registerHandler(80, _isWrench, _wrench)
     registerValueBoxes(ctx.ext)
+    if ctx.hasCapability("clipboard_settings"):
+        ctx.ext.clipboard.registerSettings(TrackCouplers.BLOCK, (TrackCouplers.CLIPBOARD_KEY,), _copySettings, _pasteSettings)
     if ctx.hasCapability("display_sources"):
         ctx.ext.display.registerSource(TrackCouplers.SOURCE_ID, RailwaysTrackCouplerDisplaySource())
         ctx.ext.display.attachSource(TrackCouplers.BLOCK, TrackCouplers.SOURCE_ID)

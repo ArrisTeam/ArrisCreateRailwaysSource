@@ -2,8 +2,9 @@
 
 import copy
 import math
+import struct
 
-from . import PaintPitchers, Palettes
+from . import Doors, PaintPitchers, Palettes
 from .Paint import COLORS, PAINT, colorName
 
 AMMO_TYPE = "railways:paint_pitcher"
@@ -83,28 +84,41 @@ def splashSource(hitPos, face):
 
 
 def splashTargets(source, hitPos, color, hitColor, nameAt, replaceable):
-    checked = set()
-    targets = []
-    for ray in _splashRays():
-        pos = None
-        for dx, dy, dz in ray:
-            cell = (source[0] + dx, source[1] + dy, source[2] + dz)
-            if not replaceable(nameAt(cell)):
-                pos = cell
-                break
-        if pos is None or pos in checked:
+    ordered = {}
+    for cell, name in _reached(source, nameAt, replaceable):
+        pos, name = Doors.paintTarget(cell, name)
+        if pos != cell and nameAt(pos) != name:
             continue
-        checked.add(pos)
-        found = Palettes.styleOf(nameAt(pos))
+        found = Palettes.styleOf(name)
         if found is None or found[1] == color or (hitColor is not None and found[1] != hitColor):
             continue
-        targets.append((pos, Palettes.blockOf(found[0], color)))
-    targets.sort(key=lambda target: (_distSqr(target[0], hitPos), target[0]))
-    return targets
+        order = (_distSqr(cell, hitPos), cell, Palettes.blockOf(found[0], color))
+        ordered[pos] = min(ordered.get(pos, order), order)
+    return [(pos, order[2]) for pos, order in sorted(ordered.items(), key=lambda item: item[1])]
+
+
+def _reached(source, nameAt, replaceable):
+    passes, reached = {}, {}
+    for ray in _splashRays():
+        for offset in ray:
+            free = passes.get(offset)
+            if free is None:
+                cell = (source[0] + offset[0], source[1] + offset[1], source[2] + offset[2])
+                name = nameAt(cell)
+                free = passes[offset] = bool(replaceable(name))
+                if not free:
+                    reached[cell] = name
+            if not free:
+                break
+    return reached.items()
 
 
 def _distSqr(a, b):
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+
+
+def _float(value):
+    return struct.unpack("f", struct.pack("f", value))[0]
 
 
 def _splashRays():
@@ -116,36 +130,39 @@ def _splashRays():
                 for z0 in span:
                     if cube not in (abs(x0), abs(y0), abs(z0)):
                         continue
-                    dist = math.sqrt(x0 * x0 + y0 * y0 + z0 * z0)
-                    end = (0.5 + radius * x0 / dist, 0.5 + radius * y0 / dist, 0.5 + radius * z0 / dist)
+                    dist = _float(math.sqrt(x0 * x0 + y0 * y0 + z0 * z0))
+                    end = tuple(0.5 + _float(radius * value / dist) for value in (x0, y0, z0))
                     _rays.append(tuple(rayCells((0.5, 0.5, 0.5), end)))
     return _rays
 
 
-def _sign(value):
-    return (value > 0) - (value < 0)
-
-
-def _frac(value):
-    return value - math.floor(value)
+def _axisWalk(start, end):
+    near = start + -1.0e-7 * (end - start)
+    far = end + -1.0e-7 * (start - end)
+    cell = math.floor(near)
+    step = (far > near) - (far < near)
+    if not step:
+        return int(cell), 0, _FAR, _FAR * (near - cell)
+    per = step / (far - near)
+    return int(cell), step, per, per * (1.0 - (near - cell) if step > 0 else near - cell)
 
 
 def rayCells(start, end):
     if tuple(start) == tuple(end):
         return []
-    far = [end[n] + -1.0e-7 * (start[n] - end[n]) for n in range(3)]
-    near = [start[n] + -1.0e-7 * (end[n] - start[n]) for n in range(3)]
-    cell = [int(math.floor(value)) for value in near]
-    cells = [tuple(cell)]
-    steps = [_sign(far[n] - near[n]) for n in range(3)]
-    deltas = [(steps[n] / (far[n] - near[n])) if steps[n] else _FAR for n in range(3)]
-    reach = [deltas[n] * ((1.0 - _frac(near[n])) if steps[n] > 0 else _frac(near[n])) for n in range(3)]
-    while reach[0] <= 1.0 or reach[1] <= 1.0 or reach[2] <= 1.0:
-        if reach[0] < reach[1]:
-            axis = 0 if reach[0] < reach[2] else 2
+    x, stepX, perX, atX = _axisWalk(start[0], end[0])
+    y, stepY, perY, atY = _axisWalk(start[1], end[1])
+    z, stepZ, perZ, atZ = _axisWalk(start[2], end[2])
+    cells = [(x, y, z)]
+    while atX <= 1.0 or atY <= 1.0 or atZ <= 1.0:
+        if atX < atY and atX < atZ:
+            x += stepX
+            atX += perX
+        elif atX >= atY and atY < atZ:
+            y += stepY
+            atY += perY
         else:
-            axis = 1 if reach[1] < reach[2] else 2
-        cell[axis] += steps[axis]
-        reach[axis] += deltas[axis]
-        cells.append(tuple(cell))
+            z += stepZ
+            atZ += perZ
+        cells.append((x, y, z))
     return cells

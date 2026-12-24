@@ -6,11 +6,12 @@ from ..CreateSDK.Ecs import System, registerSystem
 from ..CreateSDK.ServerInteractions import checkCooldown
 from ..CreateSDK.Whistles import _tip, isShifting, playControllerClickSound
 from ..QuModLibs.Server import AllowCall, Call, InjectHttpPlayerId, levelId, serverApi
-from ..Shared import Conductors, ConductorSpy, ConductorVents, Whistles
-from .Conductors import (_faceOf, _shrinkHeld, firstBlockHit, jobOf, pauseWatching, resumeWatching, setJob,
+from ..Shared import Conductors, ConductorSpy, ConductorVents, RemoteControl, Whistles
+from .Conductors import (_faceOf, firstBlockHit, jobOf, onClimbable, pauseWatching, resumeWatching, setJob, takeHeld,
                          trackedConductors)
 from .ConductorVents import teleportConductor
 from .EventListen import listenServerEvent
+from .HandSwing import swing
 from .Whistles import conductorKey
 
 compFactory = serverApi.GetEngineCompFactory()
@@ -33,6 +34,8 @@ class _Session(object):
         self.heard = _tick[0]
         self.jumpDelay = 0
         self.analog = (0.0, 0.0)
+        self.last = None
+        self.climbing = False
 
 
 def registerConductorSpy(ctx):
@@ -87,7 +90,7 @@ def interactEntity(playerId, entityId, itemName):
     action = ConductorSpy.interaction(job, itemName, bool(isShifting(playerId)), holding,
                                       Conductors.JOB_REDSTONE_OPERATOR, Conductors.JOB_SPY)
     if action == ConductorSpy.EQUIP:
-        _shrinkHeld(playerId)
+        takeHeld(playerId)
         setJob(entityId, Conductors.JOB_SPY)
     elif action == ConductorSpy.UNEQUIP:
         viewer = _viewers.get(entityId)
@@ -100,36 +103,45 @@ def interactEntity(playerId, entityId, itemName):
 
 
 def bindLens(playerId, conductorId):
-    item = _carried(playerId)
-    if item.get("newItemName") != ConductorSpy.LENS:
+    lens = _heldLens(playerId)
+    if lens is None:
         return False
-    compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(ConductorSpy.withBinding(item, conductorKey(conductorId)),
-                                                              playerId)
+    compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(boundLens(lens, conductorId), playerId)
     _tip(playerId, ConductorSpy.text("set"))
-    foot = compFactory.CreatePos(conductorId).GetFootPos()
-    if foot:
-        playWorldSound(ConductorSpy.BELL_SOUND, foot, _dimension(conductorId), 0.5, 1.1)
     return True
 
 
+def boundLens(lens, conductorId):
+    foot = compFactory.CreatePos(conductorId).GetFootPos()
+    if foot:
+        playWorldSound(ConductorSpy.BELL_SOUND, foot, _dimension(conductorId), 0.5, 1.1)
+    return ConductorSpy.withBinding(lens, conductorKey(conductorId))
+
+
+def _heldLens(playerId):
+    item = _carried(playerId)
+    return item if item.get("newItemName") == ConductorSpy.LENS else None
+
+
 def _onTryUse(args):
-    item = args.get("itemDict") or {}
-    if item.get("newItemName") != ConductorSpy.LENS:
+    if (args.get("itemDict") or {}).get("newItemName") != ConductorSpy.LENS:
         return
     args["cancel"] = True
     playerId = args.get("playerId")
     if playerId and checkCooldown(playerId, "railways_remote_lens", USE_COOLDOWN):
-        useLens(playerId, item)
+        swing(playerId)
+        useLens(playerId, _heldLens(playerId))
 
 
 def _onItemUseOn(args):
-    item = args.get("itemDict") or {}
-    if args.get("ret") or item.get("newItemName") != ConductorSpy.LENS:
+    if args.get("ret") or (args.get("itemDict") or {}).get("newItemName") != ConductorSpy.LENS:
         return
     playerId = args.get("entityId")
-    if playerId and ConductorSpy.bindingOf(item) is not None \
-            and checkCooldown(playerId, "railways_remote_lens", USE_COOLDOWN) and useLens(playerId, item):
+    lens = _heldLens(playerId) if playerId else None
+    if ConductorSpy.bindingOf(lens) is not None \
+            and checkCooldown(playerId, "railways_remote_lens", USE_COOLDOWN) and useLens(playerId, lens):
         args["ret"] = True
+        swing(playerId)
 
 
 def useLens(playerId, item):
@@ -252,18 +264,27 @@ def steer(session):
     elif session.jumpDelay > 0:
         session.jumpDelay -= 1
     step = ConductorSpy.walkStep(session.mask, session.yaw, session.analog)
-    jump = False
-    if jumping and session.jumpDelay == 0:
-        foot = compFactory.CreatePos(conductorId).GetFootPos()
-        jump = bool(foot) and not _isAir((foot[0], foot[1] - GROUND_PROBE, foot[2]), _dimension(conductorId))
-    if step == (0.0, 0.0) and not jump:
+    last, session.last = session.last, None
+    walking = step != (0.0, 0.0)
+    foot = compFactory.CreatePos(conductorId).GetFootPos() if walking or jumping or session.climbing else None
+    if not foot:
         return
+    foot, dimensionId = tuple(foot), _dimension(conductorId)
+    session.climbing = onClimbable(foot, dimensionId)
     motion = compFactory.CreateActorMotion(conductorId)
-    vertical = (motion.GetMotion() or (0.0, 0.0, 0.0))[1]
-    if jump:
-        vertical = ConductorSpy.JUMP_VELOCITY
+    current = motion.GetMotion() or (0.0, 0.0, 0.0)
+    if session.climbing:
+        velocity = RemoteControl.climbMotion(step if walking else (current[0], current[2]), current[1],
+                                             jumping or walking and RemoteControl.blocked(foot, last))
+    elif jumping and session.jumpDelay == 0 and not _isAir((foot[0], foot[1] - GROUND_PROBE, foot[2]), dimensionId):
         session.jumpDelay = ConductorSpy.JUMP_DELAY
-    motion.SetMotion((step[0], vertical, step[1]))
+        velocity = (step[0], ConductorSpy.JUMP_VELOCITY, step[1])
+    elif walking:
+        velocity = (step[0], current[1], step[1])
+    else:
+        return
+    motion.SetMotion(velocity)
+    session.last = (foot, (velocity[0], velocity[2]))
 
 
 def _isAir(pos, dimensionId):

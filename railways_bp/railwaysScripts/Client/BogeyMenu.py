@@ -5,12 +5,14 @@ import time
 from ..QuModLibs.Client import Call, clientApi, levelId
 from ..QuModLibs.UI import ScreenNodeWrapper
 from ..Shared import Bogeys
+from ..Shared.TagCycles import LEFT_ALT
 from .EventListen import listenClientEvent
+from .TagCycles import freshPress, sneakUseOpens, toolboxTakesKey
 
 compFactory = clientApi.GetEngineCompFactory()
+ViewBinder = clientApi.GetViewBinderCls()
 
 RAILWAY_CASING = "create:railway_casing"
-LEFT_ALT = "18"
 UI_KEY = "main"
 UI_DEF = "railwaysBogeyMenu.main"
 ROOT = "/variables_button_mappings_and_controls/safezone_screen_matrix/inner_matrix/safezone_screen_panel/root_screen_panel"
@@ -30,7 +32,7 @@ _OPEN_DEBOUNCE = 0.5
 FAVORITES_CONFIG = "railways_bogey_favorites"
 _CATEGORIES = list(Bogeys.MENU.items())
 _state = {"registered": False, "category": 0, "scroll": 0, "selected": Bogeys.STANDARD_STYLE, "confirmed": None,
-          "openedAt": 0.0}
+          "openedAt": 0.0, "keyDownAt": None}
 
 
 def _text(value):
@@ -95,6 +97,10 @@ class RailwaysBogeyMenuUi(ScreenNodeWrapper):
         self._onClick(WINDOW + "/confirm", lambda args: self.popScreen())
         _state["category"] = _categoryOf(_state["selected"])
         self._showCategory(_state["category"], keepSelection=True)
+
+    @ViewBinder.binding(ViewBinder.BF_ButtonClickUp, "#railways_bogey_menu_close")
+    def OnCancel(self, args):
+        self.popScreen()
 
     def Destroy(self):
         selected = _state["selected"]
@@ -248,9 +254,9 @@ def menuNode():
     return RailwaysBogeyMenuUi.getUiNode(UI_KEY) if _state["registered"] else None
 
 
-def openMenu():
+def openMenu(byKey):
     now = time.time()
-    if now - _state["openedAt"] < _OPEN_DEBOUNCE:
+    if not byKey and now - _state["openedAt"] < _OPEN_DEBOUNCE:
         return
     _state["openedAt"] = now
     if not _state["registered"]:
@@ -266,10 +272,8 @@ def _holdingCasing():
 
 
 def _onKeyPress(args):
-    if args.get("screenName") != "hud_screen" or str(args.get("key")) != LEFT_ALT or str(args.get("isDown")) != "1":
-        return
-    if _holdingCasing():
-        openMenu()
+    if str(args.get("key")) == LEFT_ALT and freshPress(_state, args) and _holdingCasing() and not toolboxTakesKey():
+        openMenu(True)
 
 
 def _onMouseWheel(args):
@@ -278,17 +282,14 @@ def _onMouseWheel(args):
         node.scrollBy(-1 if args.get("direction") == 1 else 1)
 
 
+def _claim(eventName, args):
+    if (args.get("itemDict") or {}).get("newItemName") != RAILWAY_CASING or not sneakUseOpens(eventName):
+        return False
+    openMenu(False)
+    return True
+
+
 def registerBogeyMenuClient(ctx):
-    from ..CreateSDK.ClientInteractions import isShifting
-
-    def claim(eventName, args):
-        if eventName != "ClientItemTryUseEvent" or not isShifting():
-            return False
-        if (args.get("itemDict") or {}).get("newItemName") != RAILWAY_CASING:
-            return False
-        openMenu()
-        return True
-
     listenClientEvent("OnKeyPressInGame", _onKeyPress)
     listenClientEvent("MouseWheelClientEvent", _onMouseWheel)
-    ctx.ext.handsOn.registerUseClaim(claim)
+    ctx.ext.handsOn.registerUseClaim(_claim)

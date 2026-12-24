@@ -2,7 +2,7 @@
 
 from ..CreateSDK.Components import TrackTargetComponent
 from ..CreateSDK.Ecs import Component, Field
-from .Switches import BLOCKS, MANUAL, NORMAL, POINT_TYPE
+from .Switches import BLOCKS, MANUAL, NORMAL, POINT_TYPE, facingBoneYaw
 
 COMPONENT = "RailwaysSwitchComponent"
 EXIT_BITS = {"normal": 1, "reverse_left": 2, "reverse_right": 4}
@@ -21,3 +21,14 @@ def registerBlocks(ext):
     ext.registerComponent(RailwaysSwitchComponent)
     for block in BLOCKS:
         ext.registerBlock(block, components=[(TrackTargetComponent, POINT_TYPE), (RailwaysSwitchComponent,)])
+
+
+def poseMountedTile(ctx):
+    if not ctx.hasCapability("contraption_palette_block_poses"):
+        return False
+    ctx.ext.contraptions.registerPaletteBlockPose(sorted(BLOCKS), _facingPose)
+    return True
+
+
+def _facingPose(states):
+    return 0.0, facingBoneYaw(str(states.get("minecraft:cardinal_direction"))), 0.0

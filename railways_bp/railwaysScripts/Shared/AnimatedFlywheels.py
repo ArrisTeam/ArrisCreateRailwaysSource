@@ -30,12 +30,12 @@ def coreEuler(states):
 def directionOf(forward):
     if not forward or len(forward) < 3:
         return None
-    fx, fz = float(forward[0]), float(forward[2])
-    if abs(fx) < 1e-6 and abs(fz) < 1e-6:
+    ax, az = -float(forward[0]), -float(forward[2])
+    if abs(ax) < 1e-6 and abs(az) < 1e-6:
         return None
-    if abs(fz) >= abs(fx):
-        return "south" if fz > 0 else "north"
-    return "east" if fx > 0 else "west"
+    if abs(az) >= abs(ax):
+        return "south" if az > 0 else "north"
+    return "east" if ax > 0 else "west"
 
 
 def animated(states, direction):

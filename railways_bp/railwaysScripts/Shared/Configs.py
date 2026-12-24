@@ -30,6 +30,7 @@ TEXTS = {
     "line": "%s = %s（缺省 %s）：%s",
     "set": "%s 改成了 %s",
     "reset": "%s 回到缺省 %s",
+    "not_saved": "%s 没有改：世界数据写不进去",
     "unknown": "没有这一项配置：%s",
     "bad_value": "%s 的值不对：%s（%s）",
     "number_only": "%s 是数值项：写 set 再写%s",

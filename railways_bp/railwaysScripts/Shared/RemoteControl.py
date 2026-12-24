@@ -18,6 +18,8 @@ STEP_HEIGHT = 0.5
 MAX_TURN = 90.0
 JUMP_REACH_SQ = 1.0
 MAX_STRENGTH = 15.0
+CLIMB_STEP = (0.2 - 0.08) * 0.98
+CLIMB_LIMIT = 0.15
 
 EQUIP, UNEQUIP, COPY = "equip", "unequip", "copy"
 
@@ -118,6 +120,19 @@ def walkVelocity(yaw, strength):
 def wantsJump(foot, goal, groundY):
     dx, dz = goal[0] - foot[0], goal[2] - foot[2]
     return groundY - foot[1] > STEP_HEIGHT and dx * dx + dz * dz < JUMP_REACH_SQ
+
+
+def blocked(foot, last):
+    if last is None:
+        return False
+    before, (x, z) = last
+    wanted = x * x + z * z
+    return wanted > 1e-6 and (foot[0] - before[0]) * x + (foot[2] - before[2]) * z < wanted * 0.5
+
+
+def climbMotion(step, vertical, pushing):
+    x, z = [max(-CLIMB_LIMIT, min(CLIMB_LIMIT, float(value))) for value in step]
+    return x, CLIMB_STEP if pushing else max(float(vertical), -CLIMB_LIMIT), z
 
 
 def controlsOfSeat(seatRel, sides, assemblyFacing, offsetOf, oppositeOf):

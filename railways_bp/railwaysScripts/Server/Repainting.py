@@ -4,11 +4,15 @@ import random
 
 from ..ArrisKit.Server.WorldFx import particleAt, playWorldSound
 from ..CreateSDK.ItemTags import getCustomTags
+from ..CreateSDK.Placements import isShifting
 from ..CreateSDK.ServerInteractions import _registerHandler
+from ..CreateSDK.SlidingDoorWorld import wrenchTargetPos
+from ..CreateSDK.Wrenching import mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Doors, Palettes, Repainting
-from .CopycatPaint import copycatMaterial, isCopycat, repaintCopycat
+from .CopycatPaint import bindHost, copycatMaterial, isCopycat, repaintCopycat
 from .EventListen import listenServerEvent
+from .HandSwing import swing
 from .HingedDoors import repaintOtherHalf
 
 compFactory = serverApi.GetEngineCompFactory()
@@ -17,10 +21,12 @@ _INVENTORY, _OFFHAND = 0, 1
 _CREATIVE = 1
 SANDING_SOUND = "create.sanding_short"
 SCRAPE_PARTICLE = "create:copper_scrape"
+DOOR_PANEL = "create:sliding_door_panel"
 _sandpapers = {}
 
 
 def registerRepainting(ctx):
+    bindHost(ctx)
     listenServerEvent("ServerItemUseOnEvent", _onItemUseOn)
     _registerHandler(0, _isPaintTarget, _deployerUse, deployerUsable=True)
 
@@ -37,6 +43,14 @@ def isSandpaper(itemName):
 
 def _blockAt(pos, dimensionId):
     return compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId) or {}
+
+
+def doorHalf(pos, dimensionId, blockName):
+    lower = wrenchTargetPos(pos, dimensionId) if blockName == DOOR_PANEL else None
+    if lower is None:
+        return pos, blockName
+    half = (lower[0], pos[1], lower[2])
+    return half, _blockAt(half, dimensionId).get("name")
 
 
 def _paintTarget(pos, dimensionId, block):
@@ -121,18 +135,23 @@ def _onItemUseOn(args):
     brush = itemName == Repainting.BRUSH
     if not brush and not isSandpaper(itemName):
         return
+    playerId = args.get("entityId")
     dimensionId = args.get("dimensionId", 0)
-    pos = (int(args.get("x", 0)), int(args.get("y", 0)), int(args.get("z", 0)))
-    target = _target(pos, dimensionId, args.get("blockName"))
+    pos, blockName = doorHalf((int(args.get("x", 0)), int(args.get("y", 0)), int(args.get("z", 0))), dimensionId,
+                              args.get("blockName"))
+    if not mayBuild(serverApi, playerId) or (Repainting.opensFirst(blockName) and not isShifting(playerId)):
+        return
+    target = _target(pos, dimensionId, blockName)
     if target is None:
         return
-    playerId = args.get("entityId")
     if _brush(playerId, target, dimensionId) if brush else _sand(playerId, target, dimensionId):
         args["ret"] = True
+        swing(playerId)
 
 
 def _isPaintTarget(ctx):
-    return ctx.deployer and (_paintable(ctx.blockName) or isCopycat(ctx.blockName))
+    return (ctx.deployer and not Repainting.opensFirst(ctx.blockName)
+            and (_paintable(ctx.blockName) or isCopycat(ctx.blockName)))
 
 
 def _deployerUse(ctx):

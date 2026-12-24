@@ -2,42 +2,57 @@
 
 from ..ArrisKit.Server.Cooldown import checkCooldown
 from ..ArrisKit.Server.WorldFx import playWorldSound
+from ..CreateSDK.BlockFx import playBlockDestroyEffect
 from ..CreateSDK.Ecs import System, registerSystem
 from ..CreateSDK.Replaceable import VANILLA_REPLACEABLE_BLOCKS
-from ..CreateSDK.ServerInteractions import _registerHandler
+from ..CreateSDK.ServerInteractions import _registerHandler, checkCooldown as wrenchCooldown
+from ..CreateSDK.ServerRedstone import registerHandler
 from ..CreateSDK.ServerWorldAccess import ServerWorld
+from ..CreateSDK.Wrenching import _playWrenchRemoveSound, _playWrenchRotateSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import SmokeStacks
-from ..Shared.SmokeStackEcs import COMPONENT, registerBlocks
+from ..Shared.SmokeStackEcs import COMPONENT, hideMountedFan, registerBlocks
+from . import ChunkWarmup, NeighborSignal
 from .EventListen import listenServerEvent
+from .HandSwing import NO_SWING
 
 compFactory = serverApi.GetEngineCompFactory()
-CARDINAL = "minecraft:cardinal_direction"
-WRENCH = "create:wrench"
-FACES = ("down", "up", "north", "south", "west", "east")
-_OFFSETS = ((0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
+CARDINAL = SmokeStacks.STATE_CARDINAL
+WRENCH = SmokeStacks.WRENCH
+AIR = {"name": "minecraft:air", "aux": 0}
 _CREATIVE = 1
 USE_COOLDOWN = 0.2
 GROW_SOUND, HIT_SOUND = "note.xylophone", "hit.netherite"
 SYSTEM_PRIORITY = 540
-_redstone = [None]
+WRENCH_PRIORITY = 60
+WRENCH_REMOVE = "wrench_remove"
+CHECK_TICKS = 20
+_tall = {}
+_tick = [0]
 
 
 def registerSmokeStacks(ctx):
     registerBlocks(ctx.ext)
     _registerSystem()
+    NeighborSignal.connect(ctx)
+    ChunkWarmup.clear()
     if ctx.hasCapability("redstone_signals"):
-        _redstone[0] = ctx.ext.redstone
         for name in sorted(SmokeStacks.TOGGLEABLE):
             ctx.ext.redstone.registerConsumerBlock(name)
-    _registerHandler(0, _isStackUse, _onUse)
+    _registerHandler(WRENCH_PRIORITY, _isWrench, _wrench)
+    _registerHandler(0, _isStackUse, _onUse, True)
+    _registerMovement(ctx)
+    if ctx.hasCapability("deployer_placed_block"):
+        for name in sorted(SmokeStacks.TOGGLEABLE):
+            ctx.ext.deployers.registerPlacedBlock(name, _deployerPlaced)
     smoking = sorted(SmokeStacks.SMOKING)
     if ctx.hasCapability("contraption_mounted_visuals"):
         ctx.ext.contraptions.registerMountedVisualData(sorted(SmokeStacks.SMOKING | {SmokeStacks.DIESEL}), describe)
     if ctx.hasCapability("contraption_actors"):
         ctx.ext.contraptions.registerActor(smoking, RailwaysSmokeStackActor())
+    hideMountedFan(ctx, "contraption_actors")
     listenServerEvent("BlockNeighborChangedServerEvent", _onNeighborChanged)
-    listenServerEvent("BlockStrengthChangedServerEvent", _onStrengthChanged)
+    registerHandler("BlockStrengthChangedServerEvent")(_onStrengthChanged)
     listenServerEvent("EntityPlaceBlockAfterServerEvent", _onPlaced)
     listenServerEvent("BlockRemoveServerEvent", _onRemoved)
 
@@ -49,7 +64,34 @@ def _registerSystem():
 
         def onEntityAdded(self, entity):
             super(RailwaysSmokeStackSystem, self).onEntityAdded(entity)
-            _syncEntity(tuple(entity.blockPos), entity.dimensionId)
+            pos = tuple(entity.blockPos)
+            _syncEntity(pos, entity.dimensionId)
+            if (entity.dimensionId, pos) in _tall:
+                _tall[(entity.dimensionId, pos)] = _tick[0] + 1
+
+        def update(self, dt=0):
+            checkTall()
+
+
+def checkTall():
+    _tick[0] += 1
+    for key in [key for key, due in _tall.items() if due <= _tick[0]]:
+        del _tall[key]
+        _syncEntity(key[1], key[0])
+
+
+def _registerMovement(ctx):
+    if not ctx.hasCapability("contraption_movement_checks"):
+        return
+    names = sorted(SmokeStacks.VARIABLE_STACKS)
+    ctx.ext.contraptions.registerMovementChecks(names, attached=standsOnBelow)
+    if ctx.hasCapability("brittle_blocks"):
+        for name in names:
+            ctx.ext.registerBrittleBlock(name)
+
+
+def standsOnBelow(cell):
+    return True if cell.blockName in SmokeStacks.VARIABLE_STACKS and cell.direction == "down" else None
 
 
 def describe(pos, dimensionId):
@@ -80,7 +122,8 @@ def _states(pos, dimensionId):
 
 
 def _setStates(pos, dimensionId, states):
-    return compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, dimensionId)
+    compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, dimensionId)
+    ChunkWarmup.wrote(pos, dimensionId)
 
 
 def _comp(pos, dimensionId):
@@ -117,6 +160,7 @@ def _root(pos, dimensionId, blockName):
 
 
 def _syncEntity(pos, dimensionId):
+    _tall.pop((dimensionId, pos), None)
     comp = _comp(pos, dimensionId)
     if comp is None:
         return
@@ -135,7 +179,10 @@ def _syncEntity(pos, dimensionId):
         if info is None or not info[2] or info[0] != found[0]:
             break
         above.append(_states(cell, dimensionId).get(SmokeStacks.STATE_PART))
-    _set(comp, "height", SmokeStacks.stackHeight(states.get(SmokeStacks.STATE_PART), above))
+    part = states.get(SmokeStacks.STATE_PART)
+    _set(comp, "height", SmokeStacks.stackHeight(part, above))
+    if part == SmokeStacks.SEGMENT:
+        _tall[(dimensionId, pos)] = _tick[0] + CHECK_TICKS
 
 
 def _syncRoot(pos, dimensionId):
@@ -145,7 +192,7 @@ def _syncRoot(pos, dimensionId):
 
 
 def _isStackUse(ctx):
-    return not ctx.deployer and ctx.blockName in SmokeStacks.ALL
+    return ctx.blockName in SmokeStacks.ALL
 
 
 def _onUse(ctx):
@@ -156,7 +203,9 @@ def _onUse(ctx):
     item = ctx.handItemName or ""
     if item == WRENCH or (ctx.sneaking and item):
         return None
-    if not checkCooldown(ctx.playerId, ("railways_smokestack", dimensionId) + rootPos, USE_COOLDOWN):
+    if ctx.deployer and ctx.blockName in SmokeStacks.BASES and SmokeStacks.sameVariant(item, SmokeStacks.info(root)[0]):
+        return True
+    if not ctx.deployer and not checkCooldown(ctx.playerId, ("railways_smokestack", dimensionId) + rootPos, USE_COOLDOWN):
         return True
     if root == SmokeStacks.DIESEL:
         _toggle(rootPos, dimensionId)
@@ -186,6 +235,9 @@ def _setSmoke(pos, dimensionId, color, soul):
 
 
 def _consume(ctx):
+    if ctx.deployer:
+        ctx.deployerConsume(1)
+        return
     if compFactory.CreateGame(levelId).GetPlayerGameType(ctx.playerId) == _CREATIVE:
         return
     count = int((ctx.handItem or {}).get("count", 1))
@@ -234,39 +286,107 @@ def grow(pos, dimensionId, base):
     return True
 
 
-def _hasSignal(pos, dimensionId):
-    redstone = _redstone[0]
-    for face, offset in zip(FACES, _OFFSETS):
-        if redstone is not None:
-            if redstone.inputFrom(pos, dimensionId, face) > 0:
-                return True
-        elif compFactory.CreateRedStone(levelId).GetStrength(
-                (pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]), dimensionId) > 0:
-            return True
-    return False
+def _isWrench(ctx):
+    return ctx.handItemName == WRENCH and ctx.blockName in SmokeStacks.ALL
 
 
-def refreshPowered(pos, dimensionId, powered=None):
+def _wrench(ctx):
+    if not mayBuild(serverApi, ctx.playerId):
+        return None
+    pos, dimensionId = tuple(int(v) for v in ctx.blockPos), ctx.dimensionId
+    if ctx.sneaking:
+        return _wrenchTakeDown(ctx, pos, dimensionId)
+    rootPos, root = _root(pos, dimensionId, ctx.blockName)
+    if rootPos is None or not checkCooldown(ctx.playerId, ("railways_smokestack", dimensionId) + rootPos, USE_COOLDOWN):
+        return NO_SWING
+    turned = SmokeStacks.wrenched(root, _states(rootPos, dimensionId), int(ctx.clickedFace))
+    if turned is None:
+        return True
+    _setStates(rootPos, dimensionId, turned)
+    if CARDINAL in turned:
+        _turnExtensions(rootPos, dimensionId, root, turned)
+    _syncEntity(rootPos, dimensionId)
+    _playWrenchRotateSound(rootPos, dimensionId=dimensionId)
+    return True
+
+
+def _turnExtensions(pos, dimensionId, root, turned):
+    found = SmokeStacks.info(root)
+    for count in range(1, SmokeStacks.MAX_GROWTH + 1):
+        cell = _above(pos, count)
+        info = SmokeStacks.info(_block(cell, dimensionId).get("name"))
+        if found is None or info is None or not info[2] or info[0] != found[0]:
+            return
+        _setStates(cell, dimensionId, turned)
+
+
+def _wrenchTakeDown(ctx, pos, dimensionId):
+    found = SmokeStacks.info(ctx.blockName)
+    part = _states(pos, dimensionId).get(SmokeStacks.STATE_PART)
+    shrinks = SmokeStacks.wrenchShrinks(ctx.blockName, part, float(ctx.clickY))
+    if found is None or not (shrinks or found[2]):
+        return None
+    if not wrenchCooldown(ctx.playerId, WRENCH_REMOVE):
+        return NO_SWING
+    if shrinks:
+        _setStates(pos, dimensionId, {SmokeStacks.STATE_PART: SmokeStacks.SINGLE})
+        _removeAbove(pos, dimensionId, found[0])
+        _syncRoot(pos, dimensionId)
+    else:
+        playBlockDestroyEffect(pos, ctx.blockName, 0, dimensionId)
+        compFactory.CreateBlockInfo(levelId).SetBlockNew(pos, AIR, 0, dimensionId)
+    _playWrenchRemoveSound(pos, dimensionId=dimensionId)
+    return True
+
+
+def _removeAbove(pos, dimensionId, variant):
+    above = _above(pos, 1)
+    info = SmokeStacks.info(_block(above, dimensionId).get("name"))
+    if info is not None and info[2] and info[0] == variant:
+        compFactory.CreateBlockInfo(levelId).SetBlockNew(above, AIR, 0, dimensionId)
+
+
+def refreshPowered(pos, dimensionId, powered=None, sure=False):
     if _block(pos, dimensionId).get("name") not in SmokeStacks.TOGGLEABLE:
         return False
     if powered is None:
-        powered = _hasSignal(pos, dimensionId)
-    states = _states(pos, dimensionId)
-    if bool(states.get(SmokeStacks.STATE_POWERED)) == powered:
+        powered = NeighborSignal.hasSignal(pos, dimensionId)
+    if bool(_states(pos, dimensionId).get(SmokeStacks.STATE_POWERED)) == powered:
+        return False
+    if not (powered or sure) and ChunkWarmup.deferred(pos, dimensionId, _settlePower):
         return False
     _setStates(pos, dimensionId, {SmokeStacks.STATE_POWERED: powered, SmokeStacks.STATE_ENABLED: not powered})
     _set(_comp(pos, dimensionId), "enabled", not powered)
     return True
 
 
+def _settlePower(pos, dimensionId):
+    if _block(pos, dimensionId).get("name") in SmokeStacks.TOGGLEABLE and not ChunkWarmup.waiting(pos, dimensionId, _settlePower):
+        refreshPowered(pos, dimensionId, sure=True)
+
+
 def _onNeighborChanged(args):
-    if args.get("blockName") in SmokeStacks.TOGGLEABLE:
-        refreshPowered((args["posX"], args["posY"], args["posZ"]), args["dimensionId"])
+    if args.get("blockName") not in SmokeStacks.TOGGLEABLE:
+        return
+    pos, dimensionId, sure = (args["posX"], args["posY"], args["posZ"]), args["dimensionId"], ChunkWarmup.certain(args)
+    if refreshPowered(pos, dimensionId, sure=sure) and sure:
+        ChunkWarmup.followed(pos, dimensionId)
 
 
 def _onStrengthChanged(args):
-    if args.get("blockName") in SmokeStacks.TOGGLEABLE:
-        refreshPowered((args["posX"], args["posY"], args["posZ"]), args["dimensionId"], int(args.get("newStrength", 0)) > 0)
+    if args.get("blockName") not in SmokeStacks.TOGGLEABLE:
+        return
+    pos, dimensionId = (args["posX"], args["posY"], args["posZ"]), args["dimensionId"]
+    powered = int(args.get("newStrength", 0)) > 0
+    lost = not powered and int(args.get("oldStrength", 1)) > 0
+    if ChunkWarmup.blinking(pos, dimensionId):
+        return
+    if (powered or lost) and bool(_states(pos, dimensionId).get(SmokeStacks.STATE_POWERED)) == powered:
+        return
+    said = None if NeighborSignal.seesWireShape() else powered
+    if not refreshPowered(pos, dimensionId, said, lost) and (powered or lost):
+        judge = ChunkWarmup.unseen if powered else ChunkWarmup.blinked
+        judge([pos], dimensionId, refreshPowered, _settlePower)
 
 
 def _onPlaced(args):
@@ -275,6 +395,16 @@ def _onPlaced(args):
     pos = (int(args["x"]), int(args["y"]), int(args["z"]))
     refreshPowered(pos, args["dimensionId"])
     _syncEntity(pos, args["dimensionId"])
+
+
+def _deployerPlaced(ctx):
+    pos, dimensionId = tuple(ctx.pos), ctx.dimensionId
+    states = _states(pos, dimensionId)
+    facing = dict((key, value) for key, value in SmokeStacks.deployerStates(ctx.blockName, ctx.face).items() if key in states)
+    if facing:
+        _setStates(pos, dimensionId, facing)
+    refreshPowered(pos, dimensionId)
+    _syncEntity(pos, dimensionId)
 
 
 def _onRemoved(args):
@@ -289,10 +419,7 @@ def _onRemoved(args):
 def _settleRemoved(pos, dimensionId, variant):
     if SmokeStacks.sameVariant(_block(pos, dimensionId).get("name"), variant):
         return
-    above = _above(pos, 1)
-    info = SmokeStacks.info(_block(above, dimensionId).get("name"))
-    if info is not None and info[2] and info[0] == variant:
-        compFactory.CreateBlockInfo(levelId).SetBlockNew(above, {"name": "minecraft:air", "aux": 0}, 0, dimensionId)
+    _removeAbove(pos, dimensionId, variant)
     below = _above(pos, -1)
     if SmokeStacks.sameVariant(_block(below, dimensionId).get("name"), variant):
         if _states(below, dimensionId).get(SmokeStacks.STATE_PART) == SmokeStacks.SEGMENT:

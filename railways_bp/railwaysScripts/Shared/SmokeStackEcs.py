@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ..CreateSDK.Ecs import Component, Field
-from .SmokeStacks import TOGGLEABLE
+from .SmokeStacks import DIESEL, TOGGLEABLE
 
 COMPONENT = "RailwaysSmokeStackComponent"
 
@@ -18,3 +18,14 @@ def registerBlocks(ext):
     ext.registerComponent(RailwaysSmokeStackComponent)
     for name in sorted(TOGGLEABLE):
         ext.registerBlock(name, components=[(RailwaysSmokeStackComponent,)])
+
+
+def hideMountedFan(ctx, visualCapability):
+    if not (ctx.hasCapability(visualCapability) and ctx.hasCapability("contraption_palette_block_poses")):
+        return False
+    ctx.ext.contraptions.registerPaletteBlockPose([DIESEL], _hiddenFan)
+    return True
+
+
+def _hiddenFan(states):
+    return {"hidden": True}

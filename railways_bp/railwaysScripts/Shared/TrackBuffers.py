@@ -34,6 +34,10 @@ TEXTS = {
 }
 
 
+def mountedEntityOf(block):
+    return block + "_mounted"
+
+
 def blockForTrack(trackType):
     return {NARROW_GAUGE: NARROW, WIDE_GAUGE: WIDE, MONORAIL_TRACK: MONO}.get(trackType, STANDARD)
 

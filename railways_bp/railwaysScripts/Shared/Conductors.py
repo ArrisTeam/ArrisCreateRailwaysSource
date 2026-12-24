@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 
+import json
 import math
 
+from .Ladders import BLOCKS as LOCOMETAL_LADDERS
 from .SmokeStacks import DYE_COLORS, DYES
+from .Switches import BLOCKS as SWITCH_BLOCKS
 
 NAMESPACE = "railways"
 CONDUCTOR = NAMESPACE + ":conductor"
@@ -35,11 +38,55 @@ BUTTONS = frozenset("minecraft:%s" % name for name in (
     "wooden_button", "spruce_button", "birch_button", "jungle_button", "acacia_button", "dark_oak_button",
     "mangrove_button", "cherry_button", "bamboo_button", "crimson_button", "warped_button", "pale_oak_button",
     "stone_button", "polished_blackstone_button"))
-USABLE = BUTTONS | frozenset(("minecraft:lever",))
+SWITCHES = frozenset(SWITCH_BLOCKS)
+USABLE = BUTTONS | SWITCHES | frozenset(("minecraft:lever",))
+CLIMBABLE = frozenset("minecraft:%s" % name for name in (
+    "ladder", "vine", "weeping_vines", "twisting_vines", "cave_vines", "cave_vines_body_with_berries",
+    "cave_vines_head_with_berries")) | frozenset("create:%s" % name for name in (
+        "andesite_ladder", "brass_ladder", "copper_ladder", "rope", "pulley_magnet")) | LOCOMETAL_LADDERS
 PRESS_ITEM = {"newItemName": "minecraft:stick", "newAuxValue": 0, "count": 1}
 
 ARMORED_CAUSES = frozenset(("entity_attack", "projectile", "entity_explosion", "block_explosion", "contact", "lightning",
                             "anvil", "falling_block", "thorns", "stalactite", "ram_attack"))
+
+
+CAP_KEY = NAMESPACE + ":cap"
+CAP_FIELDS = ("userData", "enchantData", "modEnchantData", "customTips", "extraId")
+
+
+def _plain(value):
+    if isinstance(value, dict):
+        return {_plain(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    try:
+        return value.encode("utf-8") if isinstance(value, unicode) else value
+    except NameError:
+        return value
+
+
+def packCap(item):
+    kept = {key: item[key] for key in CAP_FIELDS if item.get(key)} if item else None
+    if not kept:
+        return None
+    try:
+        return str(json.dumps(kept, sort_keys=True))
+    except (TypeError, ValueError):
+        return None
+
+
+def unpackCap(raw, color):
+    item = {"newItemName": CAPS[color], "newAuxValue": 0, "count": 1}
+    try:
+        kept = _plain(json.loads(raw)) if raw else None
+    except (TypeError, ValueError):
+        kept = None
+    if isinstance(kept, dict):
+        item.update((key, kept[key]) for key in CAP_FIELDS if kept.get(key))
+        for key in ("enchantData", "modEnchantData"):
+            if isinstance(item.get(key), list):
+                item[key] = [tuple(entry) if isinstance(entry, list) else entry for entry in item[key]]
+    return item
 
 
 def flagSkin(holding, color):
@@ -60,10 +107,6 @@ def canReach(blockPos, footPos):
     return dx * dx + dy * dy + dz * dz <= REACH_SQ
 
 
-def searchCandidates(footBlock):
-    return [(footBlock[0] + x, footBlock[1] + y, footBlock[2] + z) for x, y, z in SEARCH_OFFSETS]
-
-
 def viewVector(pitch, yaw):
     p, y = math.radians(float(pitch)), math.radians(-float(yaw))
     return math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)
@@ -81,8 +124,9 @@ def isLookingAt(view, eye, target):
 def helmetAllows(helmetName, conductorColor):
     if not helmetName:
         return True
-    if capColor(helmetName) == conductorColor:
-        return True
+    cap = capColor(helmetName)
+    if cap is not None:
+        return cap == conductorColor
     return helmetName != CARVED_PUMPKIN
 
 

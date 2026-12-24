@@ -7,6 +7,8 @@ from ..CreateSDK.ServerInteractions import _registerHandler, checkCooldown
 from ..CreateSDK.Wrenching import _playWrenchRotateSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Boilers
+from .HandSwing import NO_SWING
+from .Palettes import orientPlaced
 
 compFactory = serverApi.GetEngineCompFactory()
 WRENCH_PRIORITY = 60
@@ -21,6 +23,21 @@ def registerBoilers(ctx):
                for existing in registry.findMatchingHelpers(sample, sample)):
         registry.register(RailwaysBoilerHelper())
     _registerHandler(WRENCH_PRIORITY, _isWrenchOnBoiler, _wrench)
+    _registerHandler(0, _isBoilerOnBoiler, _placeAlong)
+    transforms, deployed = ctx.hasCapability("block_state_transforms"), ctx.hasCapability("deployer_placed_block")
+    for name in sorted(Boilers.BLOCKS):
+        if transforms:
+            ctx.ext.schematic.registerStateTransform(name, _transformed)
+        if deployed:
+            ctx.ext.deployers.registerPlacedBlock(name, _onDeployed)
+
+
+def _transformed(states, transform):
+    return Boilers.transformed(states, transform.axis, transform.turns)
+
+
+def _onDeployed(ctx):
+    orientPlaced(ctx, Boilers.deployedStates(ctx.face))
 
 
 def _states(pos, dimensionId):
@@ -82,6 +99,18 @@ class RailwaysBoilerHelper(IPlacementHelper):
         return PlacementOffset.success(target, itemName, states=Boilers.helperStates(states))
 
 
+def _isBoilerOnBoiler(ctx):
+    return not ctx.sneaking and Boilers.isBoiler(ctx.handItemName) and Boilers.isBoiler(ctx.blockName)
+
+
+def _placeAlong(ctx):
+    x, y, z = (int(value) for value in ctx.blockPos)
+    return getRegistry().handleItemUseOn({
+        "entityId": ctx.playerId, "itemDict": ctx.handItem, "x": x, "y": y, "z": z, "dimensionId": ctx.dimensionId,
+        "blockName": ctx.blockName, "blockAuxValue": 0, "face": ctx.clickedFace, "clickX": ctx.clickX, "clickY": ctx.clickY,
+        "clickZ": ctx.clickZ})
+
+
 def _isWrenchOnBoiler(ctx):
     return ctx.handItemName == Boilers.WRENCH and Boilers.isBoiler(ctx.blockName) and not ctx.sneaking
 
@@ -90,7 +119,7 @@ def _wrench(ctx):
     if not mayBuild(serverApi, ctx.playerId):
         return None
     if not checkCooldown(ctx.playerId, ctx.blockPos):
-        return True
+        return NO_SWING
     turned = Boilers.wrenched(_states(ctx.blockPos, ctx.dimensionId), int(ctx.clickedFace))
     aux = _aux(ctx.blockName, turned) if turned else None
     if aux is None:

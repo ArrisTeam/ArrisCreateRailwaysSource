@@ -5,26 +5,43 @@ import random
 import re
 
 from ..ArrisKit.Server.PlayerItems import giveItemToPlayer
+from ..CreateSDK.Replaceable import VANILLA_REPLACEABLE_BLOCKS
 from ..CreateSDK.ServerInteractions import _registerHandler
 from ..CreateSDK.TrackCasing import ANDESITE, isTrackBlock, trackTypeOf
-from ..CreateSDK.TrackCasingServer import (curvesAt, getCasing, getCurveByKey, getCurveCasing, getMaterialAt, getShapeAt,
-                                           onCasingChangedHooks, setCasing, setCurveCasing, setTrackVisitHook)
+from ..CreateSDK.TrackCasingServer import (_load, curvesAt, getCasing, getCurveByKey, getCurveCasing, getMaterialAt,
+                                           getPiecesAt, getShapeAt, isFaceSturdy, onCasingChangedHooks, onTrackPlacedHooks,
+                                           setCasing, setCurveCasing, setTrackVisitHook, tracksIn)
+from ..CreateSDK.Wrenching import mayBuild
 from ..QuModLibs.Server import AllowCall, InjectHttpPlayerId, levelId, serverApi
 from ..Shared import TrackCasing
 from .Configs import option
+from .EventListen import listenServerEvent
+from .WaterCells import clearBlock, isWaterSource, putBlock
 
 compFactory = serverApi.GetEngineCompFactory()
 COLLISION = TrackCasing.COLLISION
-_AIR = {"name": "minecraft:air", "aux": 0}
-_CREATIVE, _ADVENTURE = 1, 2
+_CREATIVE = 1
 _CARRIED = serverApi.GetMinecraftEnum().ItemPosType.CARRIED
 _CURVE_KEY = re.compile(r"^-?\d{1,8},-?\d{1,4},-?\d{1,8}\|-?\d{1,8},-?\d{1,4},-?\d{1,8}$")
 _CURVE_RANGE = 64.0
-_SNOW_INTERVAL = 1.0
-_SNOW_SAMPLES = 32
+_LIQUIDS = frozenset(("minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava"))
+_SWEEP_SECONDS = 5
+_SWEEP_CHUNKS = 3
+_SNOW_INTERVAL = 10.0
+_SNOW_CHANCE = _SNOW_INTERVAL * 20 / 4096.0
 _SNOW_RADIUS = 48
 _SNOW_TEMPERATURE = 0.15
+_SNOW_LIGHT = 10
+_LIGHT_STEPS = 5
+_LIGHT_SEARCHES = 32
+_SKY_TOP = 319
+_NO_SNOW_ON = frozenset(("minecraft:ice", "minecraft:packed_ice", "minecraft:barrier"))
+_SNOW_ON = frozenset(("minecraft:honey_block", "minecraft:soul_sand", "minecraft:mud"))
 _OVERWORLD = 0
+_OFFSETS = ((0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
+_cased = {}
+_unsettled = set()
+_phase = [0]
 
 
 def registerTrackCasing(ctx):
@@ -32,8 +49,14 @@ def registerTrackCasing(ctx):
 
     _registerHandler(0, _isCasingUse, _onCasingUse, True)
     onCasingChangedHooks.append(onCasingChanged)
+    onTrackPlacedHooks.append(onTrackPlaced)
     setTrackVisitHook(onRollerVisit)
-    compFactory.CreateGame(levelId).AddRepeatedTimer(_SNOW_INTERVAL, snowTick)
+    listenServerEvent("BlockRandomTickServerEvent", _onRandomTick)
+    game = compFactory.CreateGame(levelId)
+    game.AddRepeatedTimer(1.0, sweepTick)
+    game.AddRepeatedTimer(_SNOW_INTERVAL, snowTick)
+    if ctx.hasCapability("replaceable_blocks"):
+        ctx.ext.registerReplaceableBlock(COLLISION)
 
     @rpcEndpoint(modes=MODE_USE, values=validCurveKey, channel=(AllowCall, InjectHttpPlayerId))
     def RailwaysReqCurveCasing(playerId, key):
@@ -66,9 +89,11 @@ def _isCasingUse(ctx):
 
 
 def _onCasingUse(ctx):
-    if not ctx.deployer and _gameType(ctx.playerId) == _ADVENTURE:
+    if not ctx.deployer and not mayBuild(serverApi, ctx.playerId):
         return None
     pos = _pos(ctx)
+    if ctx.handItemName and getPiecesAt(ctx.dimensionId, pos):
+        return None
     shape = getShapeAt(ctx.dimensionId, pos)
     if TrackCasing.geometryOf(shape or "", TrackCasing.STANDARD, False) is None or gaugeAt(ctx.dimensionId, pos) is None:
         return None
@@ -121,7 +146,7 @@ def useOnCurve(playerId, key):
     dimComp = compFactory.CreateDimension(playerId)
     dimensionId = dimComp.GetEntityDimensionId() if dimComp else None
     record = getCurveByKey(dimensionId, key) if dimensionId is not None else None
-    if record is None or _gameType(playerId) == _ADVENTURE:
+    if record is None or not mayBuild(serverApi, playerId):
         return
     if TrackCasing.gaugeOfType(trackTypeOf(record.get("m") or ANDESITE)) is None:
         return
@@ -150,45 +175,117 @@ def _blockName(pos, dimensionId):
     return (compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId) or {}).get("name")
 
 
-def _wanted(shape, material, value):
-    gauge = TrackCasing.gaugeOfType(trackTypeOf(material or ANDESITE))
-    if shape is None or gauge is None:
-        return (), ()
-    every = TrackCasing.collisionOffsets(shape, gauge, False)
-    return every, TrackCasing.collisionOffsets(shape, gauge, value[1]) if value else ()
+def _around(pos, radius):
+    return [(pos[0] + dx, pos[1], pos[2] + dz) for dx, dz in TrackCasing.grid(radius)]
 
 
-def _placeCollision(dimensionId, pos, offsets):
-    blockInfo = compFactory.CreateBlockInfo(levelId)
-    for dx, dz in offsets:
-        cell = (pos[0] + dx, pos[1], pos[2] + dz)
-        if _blockName(cell, dimensionId) == "minecraft:air":
-            blockInfo.SetBlockNew(cell, {"name": COLLISION, "aux": 0}, 0, dimensionId)
+def collisionCells(dimensionId, pos):
+    casing = getCasing(dimensionId, pos)
+    shape = getShapeAt(dimensionId, pos) if casing else None
+    gauge = gaugeAt(dimensionId, pos) if shape else None
+    if gauge is None:
+        return []
+    return [(pos[0] + dx, pos[1], pos[2] + dz) for dx, dz in TrackCasing.collisionOffsets(shape, gauge, casing[1])]
 
 
-def onCasingChanged(dimensionId, pos, value, shape, material):
-    every, wanted = _wanted(shape, material, value)
-    removed = False
-    blockInfo = compFactory.CreateBlockInfo(levelId)
-    for dx, dz in every:
-        if (dx, dz) in wanted:
-            continue
-        cell = (pos[0] + dx, pos[1], pos[2] + dz)
-        if _blockName(cell, dimensionId) == COLLISION:
-            blockInfo.SetBlockNew(cell, _AIR, 0, dimensionId)
-            removed = True
-    _placeCollision(dimensionId, pos, wanted)
-    if removed:
-        for dx in range(-4, 5):
-            for dz in range(-4, 5):
-                other = (pos[0] + dx, pos[1], pos[2] + dz)
-                casing = getCasing(dimensionId, other) if (dx or dz) else None
-                if casing:
-                    _placeCollision(dimensionId, other, _wanted(getShapeAt(dimensionId, other),
-                                                                getMaterialAt(dimensionId, other), casing)[1])
+def _putCollision(dimensionId, cell):
+    block = compFactory.CreateBlockInfo(levelId).GetBlockNew(cell, dimensionId) or {}
+    name = block.get("name")
+    if name == COLLISION or name not in VANILLA_REPLACEABLE_BLOCKS or (name in _LIQUIDS and not isWaterSource(block)):
+        return
+    putBlock(cell, COLLISION, 0, dimensionId)
 
 
-def _snowsAt(pos, dimensionId):
+def onCasingChanged(dimensionId, pos, value, _shape, _material):
+    if dimensionId in _cased:
+        _note(_cased[dimensionId], pos, value is not None and not value[1])
+    _queue(dimensionId, pos)
+
+
+def onTrackPlaced(dimensionId, pos, _base, _rot):
+    pos = (int(pos[0]), int(pos[1]), int(pos[2]))
+    if getCasing(dimensionId, pos) is not None:
+        _queue(dimensionId, pos)
+
+
+def _queue(dimensionId, pos):
+    if not _unsettled:
+        compFactory.CreateGame(levelId).AddTimer(0.0, settleQueued)
+    _unsettled.add((dimensionId, pos))
+
+
+def settleQueued():
+    queued = list(_unsettled)
+    _unsettled.clear()
+    area = set((dimensionId, cell) for dimensionId, pos in queued for cell in _around(pos, 2))
+    tracks = set((dimensionId, other) for dimensionId, pos in queued for other in _around(pos, 4))
+    wanted = set((dimensionId, cell) for dimensionId, other in tracks for cell in collisionCells(dimensionId, other))
+    for dimensionId, cell in area:
+        if (dimensionId, cell) in wanted:
+            _putCollision(dimensionId, cell)
+        elif _blockName(cell, dimensionId) == COLLISION:
+            clearBlock(cell, dimensionId)
+
+
+def _note(index, pos, cased):
+    chunk = (pos[0] >> 4, pos[2] >> 4)
+    if cased:
+        index.setdefault(chunk, set()).add(pos)
+    elif chunk in index:
+        index[chunk].discard(pos)
+        if not index[chunk]:
+            del index[chunk]
+
+
+def _casedIn(dimensionId):
+    index = _cased.get(dimensionId)
+    if index is None:
+        index = _cased[dimensionId] = {}
+        for key, value in ((_load().get(str(dimensionId)) or {}).get("casings") or {}).items():
+            if not value[1]:
+                _note(index, _parse(key), True)
+    return index
+
+
+def _parse(key):
+    x, y, z = key.split(",")
+    return int(x), int(y), int(z)
+
+
+def _players():
+    out = []
+    for playerId in serverApi.GetPlayerList():
+        dimComp = compFactory.CreateDimension(playerId)
+        dimensionId = dimComp.GetEntityDimensionId() if dimComp else None
+        foot = compFactory.CreatePos(playerId).GetFootPos()
+        if dimensionId is not None and foot:
+            out.append((dimensionId, foot))
+    return out
+
+
+def sweepTick():
+    _phase[0] = (_phase[0] + 1) % _SWEEP_SECONDS
+    chunks = set()
+    for dimensionId, foot in _players():
+        cx, cz = int(math.floor(foot[0])) >> 4, int(math.floor(foot[2])) >> 4
+        chunks.update((dimensionId, cx + dx, cz + dz) for dx, dz in TrackCasing.grid(_SWEEP_CHUNKS))
+    for dimensionId, cx, cz in chunks:
+        for pos in tuple(_casedIn(dimensionId).get((cx, cz), ())):
+            if sum(pos) % _SWEEP_SECONDS == _phase[0]:
+                for cell in collisionCells(dimensionId, pos):
+                    _putCollision(dimensionId, cell)
+
+
+def _onRandomTick(args):
+    if args.get("fullName") != COLLISION:
+        return
+    cell = (int(args["posX"]), int(args["posY"]), int(args["posZ"]))
+    dimensionId = args.get("dimensionId", 0)
+    if not any(cell in collisionCells(dimensionId, other) for other in _around(cell, 2)):
+        clearBlock(cell, dimensionId)
+
+
+def _coldAt(pos, dimensionId):
     biomeComp = compFactory.CreateBiome(levelId)
     name = biomeComp.GetBiomeName(pos, dimensionId)
     info = biomeComp.GetBiomeInfo(name) if name else None
@@ -198,41 +295,77 @@ def _snowsAt(pos, dimensionId):
     return float(temperature) - max(0.0, pos[1] - 80) * 0.05 / 40.0 < _SNOW_TEMPERATURE
 
 
-def snowOn(dimensionId, pos):
-    if gaugeAt(dimensionId, pos) is None:
+def _snowSticks(pos, dimensionId):
+    below = (pos[0], pos[1] - 1, pos[2])
+    name = _blockName(below, dimensionId)
+    if not name or name in _NO_SNOW_ON:
         return False
-    if random.random() < 0.5:
-        for key, _record in curvesAt(dimensionId, pos):
-            if getCurveCasing(dimensionId, key) is None:
-                return setCurveCasing(dimensionId, key, TrackCasing.SNOW, False)
+    return name in _SNOW_ON or isFaceSturdy(below, dimensionId, "up", name)
+
+
+def _blockLit(blockInfo, pos, searches):
+    def level(cell):
+        return blockInfo.GetBlockLightLevel(cell, _OVERWORLD) or 0
+
+    here = level(pos)
+    if here < _SNOW_LIGHT:
+        return False
+    sky = level((pos[0], _SKY_TOP, pos[2]))
+    if here > sky or sky >= 14 or searches[0] <= 0:
+        return True
+    searches[0] -= 1
+    seen, front = set((pos,)), [pos]
+    for step in range(1, _LIGHT_STEPS + 1):
+        around = set((x + dx, y + dy, z + dz) for x, y, z in front for dx, dy, dz in _OFFSETS) - seen
+        seen |= around
+        levels = dict((cell, level(cell)) for cell in around)
+        if any(value > sky and value - step >= _SNOW_LIGHT for value in levels.values()):
+            return True
+        front = [cell for cell, value in levels.items() if value]
+    return False
+
+
+def _snowable(dimensionId, pos):
+    if getPiecesAt(dimensionId, pos):
+        return None, False
+    curves = [key for key, _record in curvesAt(dimensionId, pos) if getCurveCasing(dimensionId, key) is None]
     shape = getShapeAt(dimensionId, pos)
-    if TrackCasing.geometryOf(shape or "", TrackCasing.STANDARD, False) is None or getCasing(dimensionId, pos) is not None:
-        return False
-    return setCasing(dimensionId, pos, TrackCasing.SNOW, TrackCasing.canAlternate(shape))
+    straight = TrackCasing.geometryOf(shape or "", TrackCasing.STANDARD, False) is not None and getCasing(dimensionId, pos) is None
+    return (curves[0] if curves else None), straight
+
+
+def snowOn(dimensionId, pos):
+    curve, straight = _snowable(dimensionId, pos)
+    snowed = False
+    if curve is not None and random.random() < 0.5:
+        snowed = setCurveCasing(dimensionId, curve, TrackCasing.SNOW, False)
+    if straight:
+        snowed = setCasing(dimensionId, pos, TrackCasing.SNOW, TrackCasing.canAlternate(getShapeAt(dimensionId, pos))) or snowed
+    return snowed
+
+
+def _pickedTracks(tracks):
+    count = len(tracks) * _SNOW_CHANCE
+    count = int(count) + (1 if random.random() < count - int(count) else 0)
+    return [_parse(key) for key in random.sample(list(tracks), min(count, len(tracks)))] if count else []
 
 
 def snowTick():
     if not compFactory.CreateWeather(levelId).IsRaining():
         return
+    near = [foot for dimensionId, foot in _players() if dimensionId == _OVERWORLD]
+    if not near:
+        return
     blockInfo = compFactory.CreateBlockInfo(levelId)
-    for playerId in serverApi.GetPlayerList():
-        dimComp = compFactory.CreateDimension(playerId)
-        if not dimComp or dimComp.GetEntityDimensionId() != _OVERWORLD:
+    searches = [_LIGHT_SEARCHES]
+    for pos in _pickedTracks(tracksIn(_OVERWORLD)[0]):
+        if not any(abs(pos[0] - foot[0]) <= _SNOW_RADIUS and abs(pos[2] - foot[2]) <= _SNOW_RADIUS for foot in near):
             continue
-        foot = compFactory.CreatePos(playerId).GetFootPos()
-        if not foot:
+        top = blockInfo.GetTopBlockHeight((pos[0], pos[2]), _OVERWORLD)
+        if top is None or int(top) not in (pos[1] - 1, pos[1]) or not any(_snowable(_OVERWORLD, pos)):
             continue
-        cx, cz = int(math.floor(foot[0])), int(math.floor(foot[2]))
-        for _ in range(_SNOW_SAMPLES):
-            x, z = cx + random.randint(-_SNOW_RADIUS, _SNOW_RADIUS), cz + random.randint(-_SNOW_RADIUS, _SNOW_RADIUS)
-            top = blockInfo.GetTopBlockHeight((x, z), _OVERWORLD)
-            if top is None:
-                continue
-            for pos in ((x, int(top) + 1, z), (x, int(top), z)):
-                if isTrackBlock(_blockName(pos, _OVERWORLD) or ""):
-                    if _snowsAt(pos, _OVERWORLD):
-                        snowOn(_OVERWORLD, pos)
-                    break
+        if _coldAt(pos, _OVERWORLD) and _snowSticks(pos, _OVERWORLD) and not _blockLit(blockInfo, pos, searches):
+            snowOn(_OVERWORLD, pos)
 
 
 def onRollerVisit(dimensionId, pos):

@@ -8,7 +8,7 @@ from ..Shared import Buffers
 
 def registerBuffersClient(ctx):
     for base in Buffers.COPYCAT_HEADSTOCKS:
-        addShape(base, states=Buffers.COPYCAT_SHAPE_STATES)
+        addShape(base, **Buffers.shapeOptions(ctx))
     registerBlockUseInterceptor(_claims)
 
 

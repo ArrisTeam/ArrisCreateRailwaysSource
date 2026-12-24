@@ -2,19 +2,16 @@
 
 from ..CreateSDK.DisplayLinks import DisplayTarget, DisplayTargetStats, SingleLineDisplaySource
 from ..CreateSDK.Ecs import System, registerSystem
-from ..CreateSDK.Girders import defaultStates as girderDefaultStates
-from ..CreateSDK.PlacementHelpers import IPlacementHelper, PlacementOffset, getRegistry
 from ..CreateSDK.Placements import PlacementRules
-from ..CreateSDK.Replaceable import isReplaceableName
 from ..CreateSDK.ServerWorldAccess import ServerWorld
-from ..QuModLibs.Server import levelId, serverApi
+from ..CreateSDK.SwitchHints import MODE_ANY, rpcEndpoint
+from ..QuModLibs.Server import AllowCall, Call, InjectHttpPlayerId, levelId, serverApi
 from ..Shared import Semaphores
-from ..Shared.SemaphoreEcs import COMPONENT, registerBlocks
+from ..Shared.SemaphoreEcs import COMPONENT, registerBlocks, replaceMountedTile
 from .Configs import option
 
 compFactory = serverApi.GetEngineCompFactory()
 SIGNAL_COMPONENT = "SignalComponent"
-LEGACY_FENCE_ITEM = "minecraft:fence"
 SYSTEM_PRIORITY = 545
 _links = {}
 _overrides = {}
@@ -25,18 +22,13 @@ def registerSemaphores(ctx):
     registerBlocks(ctx.ext)
     _registerSystem()
     type("RailwaysSemaphorePlacement_semaphore", (RailwaysSemaphorePlacement,), {"BLOCK_ID": Semaphores.SEMAPHORE})
-    registry = getRegistry()
-    for helper, item, block in ((RailwaysSemaphoreHelper(), Semaphores.SEMAPHORE, "minecraft:oak_fence"),
-                                (RailwaysSemaphorePoleHelper(), "minecraft:oak_fence", Semaphores.SEMAPHORE)):
-        if not any(type(existing).__name__ == type(helper).__name__ for existing in registry.findMatchingHelpers(item, block)):
-            registry.register(helper)
     if ctx.hasCapability("display_targets"):
         ctx.ext.display.registerTarget(Semaphores.SEMAPHORE_TARGET_ID, RailwaysSemaphoreDisplayTarget())
         ctx.ext.display.attachTarget(Semaphores.SEMAPHORE, Semaphores.SEMAPHORE_TARGET_ID)
     if ctx.hasCapability("display_sources"):
         ctx.ext.display.registerSource(Semaphores.SIGNAL_SOURCE_ID, RailwaysSignalDisplaySource())
         ctx.ext.display.attachSource(Semaphores.SIGNAL_BLOCK, Semaphores.SIGNAL_SOURCE_ID)
-    if ctx.hasCapability("contraption_mounted_visuals"):
+    if replaceMountedTile(ctx):
         ctx.ext.contraptions.registerMountedVisualData(Semaphores.SEMAPHORE)
 
 
@@ -79,8 +71,9 @@ def tickSemaphore(entity, tick):
     if override is not None:
         override[0] -= 1
         if override[0] > 0:
-            state = _signalState(override[2], entity.dimensionId) if override[2] is not None else override[1]
-            _show(comp, state, override[3])
+            if override[2] is not None:
+                override[1] = _signalState(override[2], entity.dimensionId) or override[1]
+            _show(comp, override[1], override[3])
             return
         _overrides.pop(entity.id, None)
         _reconnect(entity)
@@ -150,11 +143,12 @@ def _syncPose(entity):
 
 def spreadUpsideDown(entity):
     comp = entity.getComponent(COMPONENT)
-    if comp is None:
+    if comp is None or comp.spread == int(bool(comp.upsideDown)):
         return
     pos, dimensionId = tuple(int(v) for v in entity.blockPos), entity.dimensionId
     blockState = compFactory.CreateBlockState(levelId)
     value = bool(comp.upsideDown)
+    comp.spread = int(value)
     for other in Semaphores.columnSemaphores(pos, lambda at: _kindAt(at, dimensionId)):
         states = blockState.GetBlockStates(other, dimensionId) or {}
         if bool(states.get(Semaphores.STATE_UPSIDE_DOWN, False)) != value:
@@ -189,53 +183,9 @@ class RailwaysSemaphorePlacement(PlacementRules):
             args["auxData"] = aux
 
 
-def _replaceable(pos, dimensionId):
-    return isReplaceableName((compFactory.CreateBlockInfo(levelId).GetBlockNew(pos, dimensionId) or {}).get("name", ""))
-
-
-def _hitAbove(clickPos):
-    return float((clickPos or (0.5, 0.5, 0.5))[1]) >= 0.5
-
-
-def _helperTarget(pos, clickPos, dimensionId):
-    return Semaphores.helperTarget(tuple(int(v) for v in pos), _hitAbove(clickPos), lambda at: _replaceable(at, dimensionId))
-
-
-class RailwaysSemaphoreHelper(IPlacementHelper):
-
-    def getItemPredicate(self):
-        return [Semaphores.SEMAPHORE]
-
-    def getStatePredicate(self):
-        return sorted(Semaphores.POLES | frozenset((Semaphores.SEMAPHORE,)))
-
-    def getOffset(self, playerId, pos, blockName, blockAuxValue, face, clickPos, itemDict, dimensionId):
-        yaw = _yaw(playerId)
-        simplified = bool(option("simplifiedPlacement"))
-        states = Semaphores.helperStates(int(face), yaw, _hitAbove(clickPos), simplified) if yaw is not None else None
-        target = _helperTarget(pos, clickPos, dimensionId) if states is not None else None
-        if target is None:
-            return PlacementOffset.fail()
-        return PlacementOffset.success(target, Semaphores.SEMAPHORE, states=states)
-
-
-class RailwaysSemaphorePoleHelper(IPlacementHelper):
-
-    def getItemPredicate(self):
-        return sorted(Semaphores.POLE_ITEMS | frozenset((LEGACY_FENCE_ITEM,)))
-
-    def getStatePredicate(self):
-        return [Semaphores.SEMAPHORE]
-
-    def getOffset(self, playerId, pos, blockName, blockAuxValue, face, clickPos, itemDict, dimensionId):
-        itemName = (itemDict or {}).get("newItemName") or (itemDict or {}).get("itemName") or ""
-        if itemName not in Semaphores.POLE_ITEMS or Semaphores.helperStates(int(face), 0.0) is None:
-            return PlacementOffset.fail()
-        target = _helperTarget(pos, clickPos, dimensionId)
-        if target is None:
-            return PlacementOffset.fail()
-        states = dict(girderDefaultStates()) if itemName not in Semaphores.FENCES else {}
-        return PlacementOffset.success(target, itemName, states=states)
+@rpcEndpoint(modes=MODE_ANY, rate=2, channel=(AllowCall, InjectHttpPlayerId))
+def RailwaysSemaphoreRules(playerId):
+    Call(playerId, "RailwaysSemaphoreRulesReply", bool(option("simplifiedPlacement")))
 
 
 def _unicode(value):

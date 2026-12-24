@@ -6,13 +6,18 @@ from ..CreateSDK.ServerInteractions import _registerHandler
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Conductors, ConductorVents
 from .Configs import option
-from .Conductors import trackedConductors
+from .Conductors import blockUnderClick, trackedConductors
 
 compFactory = serverApi.GetEngineCompFactory()
 SYSTEM_PRIORITY = 548
 USE_PRIORITY = 70
 _NO_RIDE = "-1"
+IDLE_POLL = 2
+IDLE_RECHECK = 20
+RIDING_RECHECK = 10
 _cooldowns = {}
+_idle = {}
+_tick = [0]
 
 
 def registerConductorVents(ctx):
@@ -69,26 +74,44 @@ class RailwaysConductorVentSystem(System):
     requiredComponents = []
 
     def update(self, dt=0):
+        _tick[0] += 1
         tracked = trackedConductors()
-        for conductorId in list(_cooldowns):
-            if conductorId not in tracked:
-                del _cooldowns[conductorId]
-            elif _cooldowns[conductorId] > 0:
+        present = set(tracked)
+        for table in (_cooldowns, _idle):
+            for conductorId in [known for known in table if known not in present]:
+                del table[conductorId]
+        for conductorId in _cooldowns:
+            if _cooldowns[conductorId] > 0:
                 _cooldowns[conductorId] -= 1
-        for conductorId in tracked:
-            checkConductor(conductorId)
+        for index, conductorId in enumerate(tracked):
+            if _due(conductorId, index):
+                checkConductor(conductorId)
+
+
+def _due(conductorId, index):
+    if conductorId not in _idle:
+        return True
+    foot, until = _idle[conductorId]
+    return _tick[0] >= until if foot is None else (_tick[0] + index) % IDLE_POLL == 0
 
 
 def checkConductor(conductorId):
     foot = compFactory.CreatePos(conductorId).GetFootPos()
     if not foot:
         return
+    foot = tuple(foot)
+    idle = _idle.pop(conductorId, None)
+    if idle is not None and idle[0] == foot and _tick[0] < idle[1]:
+        _idle[conductorId] = idle
+        return
     mount = compFactory.CreateRide(conductorId).GetEntityRider()
     if mount and mount != _NO_RIDE:
+        _idle[conductorId] = (None, _tick[0] + RIDING_RECHECK)
         return
     dimensionId = _dimension(conductorId)
     touched = ConductorVents.touchedVents(foot, _ventAt(dimensionId), Conductors.WIDTH, Conductors.HEIGHT)
     if not touched:
+        _idle[conductorId] = (foot, _tick[0] + IDLE_RECHECK)
         return
     motion = compFactory.CreateActorMotion(conductorId).GetMotion() or (0.0, 0.0, 0.0)
     for cell, normal in touched:
@@ -106,7 +129,7 @@ def _isDisguisedUse(ctx):
 
 def _disguisedUse(ctx):
     direction = ConductorVents.faceDirection(ctx.clickedFace)
-    if direction is None:
+    if direction is None or not ConductorVents.isVent(blockUnderClick(ctx)):
         return False
     end = exitOf(ctx.dimensionId, tuple(int(v) for v in ctx.blockPos), direction)
     if end is None:

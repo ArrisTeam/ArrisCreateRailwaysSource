@@ -2,12 +2,16 @@
 
 import copy
 
-from . import PaintPitchers, Palettes
+from . import Doors, HingedDoors, PaintPitchers, Palettes, Trapdoors
 from .Paint import PAINT, colorName
 
 BRUSH = "railways:paint_brush"
 SANDPAPER_TAG = "create:sand_paper"
 DRINK_BLOCKERS = frozenset((BRUSH, "create:potato_cannon"))
+
+
+def opensFirst(blockName):
+    return Doors.isDoor(blockName) or HingedDoors.isDoor(blockName) or Trapdoors.isTrapdoor(blockName)
 
 
 def _name(item):

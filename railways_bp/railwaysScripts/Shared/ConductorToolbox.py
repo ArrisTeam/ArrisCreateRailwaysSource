@@ -5,6 +5,7 @@ from .SmokeStacks import DYE_COLORS, DYES
 TOOLBOXES = tuple("create:%s_toolbox" % color for color in DYE_COLORS)
 TOOLBOX_COLORS = {name: index for index, name in enumerate(TOOLBOXES)}
 ANDESITE_CASING = "create:andesite_casing"
+LEAD = "minecraft:lead"
 EMPTY_ITEMS = frozenset((None, "", "minecraft:air"))
 
 EQUIP, TAKE_BACK, OPEN = "equip", "take_back", "open"
@@ -30,7 +31,7 @@ def colorOf(itemName):
 
 
 def interaction(job, carrying, itemName, shifting, defaultJob):
-    if itemName in DYES or itemName == ANDESITE_CASING:
+    if itemName in DYES or itemName in (ANDESITE_CASING, LEAD):
         return None
     if not carrying:
         return EQUIP if isToolbox(itemName) and job == defaultJob else None

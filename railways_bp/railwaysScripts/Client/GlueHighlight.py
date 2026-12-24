@@ -46,7 +46,8 @@ def tick(wanted):
         return
     _state["linger"] = LINGER_TICKS
     _state["cooldown"] -= 1
-    if wanted != _state["requested"] or _state["cooldown"] <= 0:
+    moved = wanted != _state["requested"] and wanted not in (_state["shown"] or ())
+    if moved or _state["cooldown"] <= 0:
         _state["requested"] = wanted
         _state["cooldown"] = REQUEST_TICKS
         Call("RailwaysGlueGroup", list(wanted))
@@ -55,13 +56,12 @@ def tick(wanted):
 @AllowCall
 def RailwaysGlueGroupReply(data):
     pos = tuple(int(v) for v in (data or {}).get("pos") or ())
-    if pos != _state["wanted"]:
+    cells = frozenset(tuple(int(v) for v in cell) for cell in (data or {}).get("cluster") or ())
+    if pos != _state["wanted"] and _state["wanted"] not in cells:
         return
-    cluster = (data or {}).get("cluster")
-    if not cluster:
+    if not cells:
         hide()
         return
-    cells = frozenset(tuple(int(v) for v in cell) for cell in cluster)
     if cells == _state["shown"]:
         return
     hide()
@@ -84,5 +84,6 @@ class RailwaysGlueHighlightSystem(System):
     def update(self, dt=0):
         if not _state["sprint"] and not _state["sfx"] and _state["wanted"] is None:
             return
-        aimed = _aimedBlock() if _state["sprint"] else None
-        tick(wantedPos(_state["sprint"], clientApi.GetWalkState() == _WALK_SNEAK, _heldItemName(), aimed))
+        held = _heldItemName() if _state["sprint"] else None
+        aimed = _aimedBlock() if held and isGlueItem(held) else None
+        tick(wantedPos(_state["sprint"], clientApi.GetWalkState() == _WALK_SNEAK, held, aimed))

@@ -5,9 +5,9 @@ import math
 from ..CreateSDK.ClientInteractions import isShifting, registerBlockUseInterceptor
 from ..CreateSDK.TrackCasing import ANDESITE, isTrackBlock, trackTypeOf
 from ..CreateSDK.TrackCasingClient import (BASE_ORDER, RAIL_OFFSET, STATE_BASE, STATE_ROT, addCasingListener,
-                                           addCurveUseHandler, bakeSegments, casingItems, casingOf, cellEntry,
-                                           curveCasingOf, curveRecord, decodeShape, directionToYawPitchRoll, gaugeOf,
-                                           makeCurve, sampleBoundaries, swingHand)
+                                           addCurveUseHandler, addOverlayOffset, bakeSegments, casingItems, casingOf,
+                                           cellEntry, curveCasingOf, curveRecord, decodeShape,
+                                           directionToYawPitchRoll, gaugeOf, makeCurve, sampleBoundaries, swingHand)
 from ..QuModLibs.Client import Call, clientApi
 from ..QuModLibs.Systems.Loader.Client import LoaderSystem
 from ..Shared import TrackCasing
@@ -24,10 +24,17 @@ TILE_VARIANTS = tuple("%s_%s%s" % (kind, "thick" if thick else "flat", "_" + gau
                           for thick in (False, True)))
 _cells = {}
 _curves = {}
+BUCKET = 32
+_index = {}
+_bucketOf = {}
 _registered = set()
 
 
 def registerTrackCasingClient(ctx):
+    if ctx.hasCapability("replaceable_blocks"):
+        ctx.ext.registerReplaceableBlock(TrackCasing.COLLISION)
+    if addOverlayOffset:
+        addOverlayOffset(overlayOffset)
     registerBlockUseInterceptor(_claims)
     addCurveUseHandler(_useOnCurve)
     addCasingListener(_onCasing)
@@ -42,10 +49,12 @@ def _held():
 def _claims(args):
     if not isTrackBlock(args.get("blockName") or ""):
         return False
-    held = _held()
-    if held:
-        return TrackCasing.isCasingBlock(held) and not isShifting()
     key = "%d,%d,%d" % (int(args.get("x", 0)), int(args.get("y", 0)), int(args.get("z", 0)))
+    entry, held = cellEntry(key), _held()
+    if not entry or _gauge(entry[2] if len(entry) > 2 else ANDESITE) is None:
+        return False
+    if held:
+        return len(entry) <= 3 and TrackCasing.isCasingBlock(held) and not isShifting()
     return casingOf(key) is not None
 
 
@@ -56,7 +65,7 @@ def _useOnCurve(key, segment):
     if not held and curveCasingOf(key) is None:
         return False
     record = curveRecord(key)
-    if record is None or TrackCasing.gaugeOfType(trackTypeOf(record.get("m") or ANDESITE)) is None:
+    if record is None or _gauge(record.get("m") or ANDESITE) is None:
         return False
     Call("RailwaysReqCurveCasing", key)
     swingHand()
@@ -103,11 +112,26 @@ def _destroy(eid):
     LoaderSystem.getSystem().DestroyClientEntity(eid)
 
 
-def cellLook(entry, value):
+def _gauge(material):
+    return TrackCasing.gaugeOfType(trackTypeOf(material))
+
+
+def _drawnGauge(material, block):
+    gauge = _gauge(material)
+    return TrackCasing.STANDARD if gauge is None and block == TrackCasing.SNOW else gauge
+
+
+def _shapeOf(entry):
     if not entry or len(entry) < 2 or not 0 <= int(entry[0]) < len(BASE_ORDER):
         return None
-    shape = decodeShape({STATE_BASE: BASE_ORDER[int(entry[0])], STATE_ROT: int(entry[1])})
-    gauge = TrackCasing.gaugeOfType(trackTypeOf(entry[2] if len(entry) > 2 else ANDESITE))
+    return decodeShape({STATE_BASE: BASE_ORDER[int(entry[0])], STATE_ROT: int(entry[1])})
+
+
+def cellLook(entry, value):
+    shape = _shapeOf(entry)
+    if not shape:
+        return None
+    gauge = _drawnGauge(entry[2] if len(entry) > 2 else ANDESITE, value[0])
     geometry = TrackCasing.geometryIndex(shape, gauge, bool(value[1])) if shape and gauge else None
     texture = TrackCasing.textureIndex(value[0])
     if geometry is None or texture is None:
@@ -134,7 +158,7 @@ def _destroyCell(key):
 
 def curveTiles(record, value):
     material = record.get("m") or ANDESITE
-    gauge = TrackCasing.gaugeOfType(trackTypeOf(material))
+    gauge = _drawnGauge(material, value[0])
     if gauge is None:
         return None
     curve = makeCurve(record["s"][0], record["a"][0], record["n"][0], record["s"][1], record["a"][1], record["n"][1])
@@ -149,15 +173,17 @@ def curveTiles(record, value):
         variant = "grid_%s" % ("thick" if thick else "flat")
     else:
         tiles = []
+        points = sampleBoundaries(curve, origin)
         for index, seg in enumerate(bakeSegments(curve, origin, RAIL_OFFSET + gaugeOf(material))):
             if index % 2:
                 continue
             direction = seg["dirTie"]
             _, pitch, roll = directionToYawPitchRoll(direction, seg["faceNormal"])
             yaw = math.degrees(math.atan2(direction[0], -direction[2]))
-            mid = seg["mid"]
             stretch = max(1.0, (seg["lenL"] + seg["lenR"]) / 2.0 * 2.1)
-            tiles.append(((mid[0], mid[1] + drop, mid[2]), (pitch, yaw, roll), stretch))
+            start = points[index]["pos"]
+            center = [start[i] + direction[i] * stretch / 2.0 for i in range(3)]
+            tiles.append(((center[0], center[1] + drop, center[2]), (pitch, yaw, roll), stretch))
         variant = "seg_%s_%s" % ("thick" if thick else "flat", gauge)
     return TILE_VARIANTS.index(variant), tiles
 
@@ -206,43 +232,80 @@ def _onCasing(event, kind, key, value):
             _destroyCell(cellKey)
         for curveKey in list(_curves):
             _destroyCurve(curveKey)
+        _rebuildIndex()
         _tick()
         return
     if event == "remove":
+        _forget(kind, key)
         (_destroyCell if kind == "cell" else _destroyCurve)(key)
         return
-    player = _player()
-    if kind == "cell":
-        if _near(_parse(key), player, SPAWN_R):
-            _spawnCell(key, value)
-        else:
-            _destroyCell(key)
-        return
-    record = curveRecord(key)
-    if record and _near(_curveMid(record), player, SPAWN_R):
-        _spawnCurve(key, value)
+    center = _note(kind, key)
+    if center is not None and _near(center, _player(), SPAWN_R):
+        (_spawnCell if kind == "cell" else _spawnCurve)(key, value)
     else:
-        _destroyCurve(key)
+        (_destroyCell if kind == "cell" else _destroyCurve)(key)
+
+
+def _centerOf(kind, key):
+    if kind == "cell":
+        return _parse(key)
+    record = curveRecord(key)
+    return _curveMid(record) if record else None
+
+
+def _note(kind, key):
+    _forget(kind, key)
+    center = _centerOf(kind, key)
+    if center is not None:
+        bucket = (int(center[0]) // BUCKET, int(center[2]) // BUCKET)
+        _index.setdefault(bucket, {})[(kind, key)] = center
+        _bucketOf[(kind, key)] = bucket
+    return center
+
+
+def _forget(kind, key):
+    bucket = _bucketOf.pop((kind, key), None)
+    if bucket is not None:
+        del _index[bucket][(kind, key)]
+        if not _index[bucket]:
+            del _index[bucket]
+
+
+def _rebuildIndex():
+    _index.clear()
+    _bucketOf.clear()
+    for kind, items in zip(("cell", "curve"), casingItems()):
+        for key, _value in items:
+            _note(kind, key)
 
 
 def _tick():
     player = _player()
     if player is None:
         return
-    cells, curves = casingItems()
-    for key, value in cells:
-        center = _parse(key)
-        if key not in _cells and _near(center, player, SPAWN_R):
-            _spawnCell(key, value)
-        elif key in _cells and not _near(center, player, DESPAWN_R):
-            _destroyCell(key)
-    for key, value in curves:
-        record = curveRecord(key)
-        if record is None:
-            _destroyCurve(key)
-            continue
-        mid = _curveMid(record)
-        if key not in _curves and _near(mid, player, SPAWN_R):
-            _spawnCurve(key, value)
-        elif key in _curves and not _near(mid, player, DESPAWN_R):
-            _destroyCurve(key)
+    for kind, drawn, destroy in (("cell", _cells, _destroyCell), ("curve", _curves, _destroyCurve)):
+        for key in list(drawn):
+            center = _centerOf(kind, key)
+            if center is None or not _near(center, player, DESPAWN_R):
+                destroy(key)
+    reach = int(SPAWN_R) // BUCKET + 1
+    bx, bz = int(player[0]) // BUCKET, int(player[2]) // BUCKET
+    for dx, dz in TrackCasing.grid(reach):
+        for (kind, key), center in list(_index.get((bx + dx, bz + dz), {}).items()):
+            if key in (_cells if kind == "cell" else _curves) or not _near(center, player, SPAWN_R):
+                continue
+            value = (casingOf if kind == "cell" else curveCasingOf)(key)
+            if value is not None:
+                (_spawnCell if kind == "cell" else _spawnCurve)(key, value)
+
+
+def overlayOffset(kind, key):
+    if kind == "cell":
+        value, entry = casingOf(key), cellEntry(key)
+        if value is None or not entry or _gauge(entry[2] if len(entry) > 2 else ANDESITE) is None:
+            return None
+        return TrackCasing.overlayShift(_shapeOf(entry) or "", bool(value[1]))
+    value, record = curveCasingOf(key), curveRecord(key)
+    if value is None or record is None or _gauge(record.get("m") or ANDESITE) is None:
+        return None
+    return TrackCasing.curveOverlayShift(record["p"][0][1] - record["p"][1][1], bool(value[1]))

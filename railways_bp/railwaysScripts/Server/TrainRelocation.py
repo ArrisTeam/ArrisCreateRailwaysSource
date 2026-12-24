@@ -2,7 +2,7 @@
 
 from ..CreateSDK.Ecs import System, registerSystem
 from ..CreateSDK.Handcars import hasTag
-from ..CreateSDK.TrainRelocation import MANAGER, UNLIMITED_RANGE_RULES, sessionTrainId, tryToParkNearby
+from ..CreateSDK.TrainRelocation import MANAGER, UNLIMITED_RANGE_RULES, _sessions, sessionTrainId, tryToParkNearby
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Handcars
 from .Configs import option
@@ -65,7 +65,5 @@ class RailwaysTrainRelocationSystem(System):
     requiredComponents = []
 
     def update(self, dt=0):
-        players = serverApi.GetPlayerList() or []
-        if not players and not _watching:
-            return
-        step(players, sessionTrainId, MANAGER.trains.get, tryToParkNearby)
+        if _sessions or _watching:
+            step(serverApi.GetPlayerList() or [], sessionTrainId, MANAGER.trains.get, tryToParkNearby)

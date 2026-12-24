@@ -2,11 +2,13 @@
 
 from ..CreateSDK.BlockFx import playBlockDestroyEffect
 from ..CreateSDK.Copycats import addShape
+from ..CreateSDK.CopycatServer import getCopycatManager, setShapeSneakWrench, statesChanged
 from ..CreateSDK.Placements import PlacementRules
 from ..CreateSDK.ServerInteractions import _registerHandler, checkCooldown
 from ..CreateSDK.Wrenching import _playWrenchRotateSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
-from ..Shared import Buffers
+from ..Shared import Buffers, DeployerPlayer
+from .HandSwing import NO_SWING
 
 compFactory = serverApi.GetEngineCompFactory()
 _ADVENTURE = 2
@@ -29,11 +31,30 @@ class RailwaysBufferPlacement(PlacementRules):
 
 def registerBuffers(ctx):
     for base in Buffers.COPYCAT_HEADSTOCKS:
-        addShape(base, states=Buffers.COPYCAT_SHAPE_STATES)
+        addShape(base, **Buffers.shapeOptions(ctx))
+        setShapeSneakWrench(base, _copycatSneakWrench)
     for name in sorted(Buffers.PLACED):
         type("RailwaysBufferPlacement_" + name.split(":", 1)[1], (RailwaysBufferPlacement,), {"BLOCK_ID": name})
     _registerHandler(0, _isBufferUse, _onUse, True)
     _registerHandler(WRENCH_PRIORITY, _isWrench, _wrench)
+    if ctx.hasCapability("deployer_placed_block"):
+        for name in sorted(Buffers.PLACED):
+            ctx.ext.deployers.registerPlacedBlock(name, _deployerPlaced)
+
+
+def _copycatSneakWrench(playerId, blockPos, dimensionId, _blockName, _args):
+    manager = getCopycatManager()
+    if manager.readCell(dimensionId, blockPos)[0] is None:
+        return False
+    manager._onWrench(playerId, blockPos, dimensionId, False)
+    return True
+
+
+def _deployerPlaced(ctx):
+    states = Buffers.placedStates(ctx.blockName, ctx.face, DeployerPlayer.facingOf(ctx.face), DeployerPlayer.CLICK)
+    compFactory.CreateBlockState(levelId).SetBlockStates(tuple(ctx.pos), states, ctx.dimensionId)
+    if ctx.blockName in Buffers.COPYCAT_HEADSTOCKS:
+        statesChanged(ctx.dimensionId, tuple(ctx.pos))
 
 
 def _isBufferUse(ctx):
@@ -60,7 +81,7 @@ def _wrench(ctx):
     if not mayBuild(serverApi, ctx.playerId):
         return None
     if not checkCooldown(ctx.playerId, ctx.blockPos):
-        return True
+        return NO_SWING
     pos, dimensionId = tuple(int(v) for v in ctx.blockPos), ctx.dimensionId
     blockState = compFactory.CreateBlockState(levelId)
     change = Buffers.wrenchChange(ctx.blockName, blockState.GetBlockStates(pos, dimensionId) or {}, int(ctx.clickedFace))

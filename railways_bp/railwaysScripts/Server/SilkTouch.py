@@ -11,7 +11,14 @@ def _isOwn(blockName):
     return blockName.startswith(NAMESPACE + ":")
 
 
+def deployerDrops(drop):
+    return [{"newItemName": drop.blockName, "newAuxValue": 0, "count": 1}] if drop.silkTouch else None
+
+
 def registerSilkTouch(ctx):
     drops = SilkTouchDrops(_isOwn, KEEPS)
     listenServerEvent("ServerPlayerTryDestroyBlockEvent", drops.onTryDestroy)
     listenServerEvent("DestroyBlockEvent", drops.onDestroyed)
+    if ctx.hasCapability("deployer_block_drops"):
+        for blockName in KEEPS:
+            ctx.ext.deployers.registerBlockDrops(blockName, deployerDrops)

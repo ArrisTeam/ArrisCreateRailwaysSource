@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..QuModLibs.Server import serverApi
+from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Advancements, PaintPitchers, Repainting
 from ..Shared.Paint import PAINT
 from .Advancements import award
@@ -12,6 +12,7 @@ _OFFHAND = 1
 
 def registerPitchers(ctx):
     PaintPitchers.registerTanks(ctx)
+    compFactory.CreateItem(levelId).GetUserDataInEvent("PlayerEatFoodServerEvent")
     listenServerEvent("PlayerEatFoodServerEvent", _onDrink)
     listenServerEvent("ServerItemTryUseEvent", _onTryUse)
 

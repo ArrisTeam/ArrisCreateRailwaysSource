@@ -16,7 +16,7 @@ MODELS = tuple("%s%s" % (base, suffix) for base in ("xo", "zo", "pd", "nd", "cr_
                for suffix in ("", "_wide", "_narrow"))
 
 
-def _grid(radius):
+def grid(radius):
     return tuple((x, z) for x in range(-radius, radius + 1) for z in range(-radius, radius + 1))
 
 
@@ -29,8 +29,8 @@ FLAT_LAYOUTS = (
     ("pd_flat_wide", ((0, 0), (1, 0), (1, -1), (2, -1), (0, 1), (-1, 1), (-1, 2))),
     ("nd_flat", ((0, 0), (-1, 0), (-1, -1), (0, 1), (1, 1))),
     ("nd_flat_wide", ((0, 0), (-1, 0), (-1, -1), (-2, -1), (0, 1), (1, 1), (1, 2))),
-    ("flat_3x3", _grid(1)),
-    ("flat_5x5", _grid(2)),
+    ("flat_3x3", grid(1)),
+    ("flat_5x5", grid(2)),
     ("flat_cross", ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1))),
     ("flat_diamond", ((0, 0), (1, 2), (0, 2), (-1, 2), (2, 1), (1, 1), (0, 1), (-1, 1), (-2, 1), (2, 0), (1, 0), (-1, 0),
                       (-2, 0), (1, -1), (0, -1), (-1, -1), (0, -2))),
@@ -114,14 +114,32 @@ _STANDARD_COLLISION["pd"] = ((1, 0), (1, -1), (0, 1), (-1, 1))
 _WIDE_COLLISION["pd"] = ((1, 0), (1, -1), (2, -1), (0, 1), (-1, 1), (-1, 2))
 _STANDARD_COLLISION["nd"] = ((-1, 0), (-1, -1), (0, 1), (1, 1))
 _WIDE_COLLISION["nd"] = ((-1, 0), (-1, -1), (-2, -1), (0, 1), (1, 1), (1, 2))
-_STANDARD_COLLISION["cr_o"] = tuple(offset for offset in _grid(1) if offset != (0, 0))
-_WIDE_COLLISION["cr_o"] = tuple(offset for offset in _grid(2) if offset != (0, 0))
+_STANDARD_COLLISION["cr_o"] = tuple(offset for offset in grid(1) if offset != (0, 0))
+_WIDE_COLLISION["cr_o"] = tuple(offset for offset in grid(2) if offset != (0, 0))
 
 
 def collisionOffsets(shape, gauge, alternate):
     if alternate and canAlternate(shape):
         return ()
     return (_WIDE_COLLISION if gauge == WIDE else _STANDARD_COLLISION).get(shape, ())
+
+
+_FLAT_TOPPED = ("cr_d",) + _CROSS_DIAGONAL
+_SLOPE_SHIFT = {"an": (0.0, 3.0 / 16.0), "as": (0.0, -3.0 / 16.0), "ae": (-3.0 / 16.0, 0.0), "aw": (3.0 / 16.0, 0.0)}
+
+
+def overlayShift(shape, alternate):
+    if shape not in SPECS:
+        return None
+    dx, dz = _SLOPE_SHIFT.get(shape, (0.0, 0.0))
+    top = 5 if shape in ASCENDING else 3 if alternate or shape in _FLAT_TOPPED else 8
+    return dx, (top - 2) / 16.0, dz
+
+
+def curveOverlayShift(heightDiff, shiftDown):
+    if not heightDiff:
+        return 0.0, 1.0 / 16.0, 0.0
+    return None if shiftDown else (0.0, 4.0 / 16.0, 0.0)
 
 
 GRID_SLOPE = 4.0 / 30.0

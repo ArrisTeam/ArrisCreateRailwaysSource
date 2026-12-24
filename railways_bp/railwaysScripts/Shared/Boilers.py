@@ -2,7 +2,7 @@
 
 import math
 
-from . import Palettes
+from . import DeployerPlayer, Palettes
 
 STATE_STYLE = "railways:style"
 STATE_AXIS = "railways:axis"
@@ -16,6 +16,10 @@ BLOCKS = frozenset(Palettes.blockOf(kind, color) for kind in KINDS for color in 
 WRENCH = "create:wrench"
 FACE_AXIS = {0: "y", 1: "y", 2: "z", 3: "z", 4: "x", 5: "x"}
 AXIS_STEPS = {"x": ((-1, 0, 0), (1, 0, 0)), "z": ((0, 0, -1), (0, 0, 1))}
+FACING_AXIS = {"north": "z", "south": "z", "west": "x", "east": "x"}
+_OTHER_AXIS = {"x": "z", "z": "x"}
+SECTION = (-0.4375, 1.4375)
+RAISED_SECTION = (0.0, 1.875)
 
 
 def isBoiler(blockName):
@@ -36,6 +40,17 @@ def placedStates(face, yaw, raised):
     return {STATE_STYLE: DEFAULT_STYLE, STATE_AXIS: axis, STATE_RAISED: bool(raised)}
 
 
+def deployedStates(face):
+    return {STATE_STYLE: DEFAULT_STYLE, STATE_AXIS: FACING_AXIS[DeployerPlayer.facingOf(int(face))], STATE_RAISED: False}
+
+
+def transformed(states, axis, turns):
+    out = dict(states)
+    if axis == "y" and int(turns) % 2:
+        out[STATE_AXIS] = _OTHER_AXIS.get(states.get(STATE_AXIS), states.get(STATE_AXIS))
+    return out
+
+
 def wrenched(states, face):
     axis = states.get(STATE_AXIS)
     faceAxis = FACE_AXIS.get(face)
@@ -46,7 +61,7 @@ def wrenched(states, face):
         out[STATE_STYLE] = STYLES[(index + 1) % len(STYLES)]
         return out
     if faceAxis == "y" and axis in AXES:
-        out[STATE_AXIS] = "z" if axis == "x" else "x"
+        out[STATE_AXIS] = _OTHER_AXIS[axis]
         return out
     return None
 
@@ -75,3 +90,9 @@ def helperTarget(pos, axis, clickPos, limit, alongAt, replaceableAt):
 def helperStates(states):
     return {STATE_STYLE: DEFAULT_STYLE, STATE_AXIS: states.get(STATE_AXIS, AXES[0]),
             STATE_RAISED: bool(states.get(STATE_RAISED, False))}
+
+
+def outlineBox(pos, states):
+    vertical = RAISED_SECTION if states.get(STATE_RAISED) else SECTION
+    spans = [(0.0, 1.0), vertical, SECTION] if states.get(STATE_AXIS) == "x" else [SECTION, vertical, (0.0, 1.0)]
+    return tuple(pos[i] + spans[i][0] for i in range(3)), tuple(pos[i] + spans[i][1] for i in range(3))

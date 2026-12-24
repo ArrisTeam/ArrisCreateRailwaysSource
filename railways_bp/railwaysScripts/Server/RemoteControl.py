@@ -8,7 +8,7 @@ from ..CreateSDK.RemoteControl import (MANAGER, add, addSeatItemHandler, buttonI
                                        playersControlling, readSlots, releaseRemote, seatRidersOf, sessionOf)
 from ..QuModLibs.Server import levelId, serverApi
 from ..Shared import Conductors, RemoteControl, Whistles
-from .Conductors import _shrinkHeld, jobOf, setJob, trackedConductors
+from .Conductors import jobOf, onClimbable, setJob, takeHeld, trackedConductors
 from .EventListen import listenServerEvent
 
 compFactory = serverApi.GetEngineCompFactory()
@@ -27,6 +27,8 @@ class _Robot(object):
         self.cell = None
         self.seat = None
         self.honking = None
+        self.last = None
+        self.climbing = False
 
 
 def registerRemoteControl(ctx):
@@ -57,7 +59,7 @@ def interact(playerId, entityId, itemName):
     action = RemoteControl.interaction(jobOf(entityId), itemName, bool(isShifting(playerId)), holding,
                                        Conductors.JOB_REDSTONE_OPERATOR, Conductors.JOB_REMOTE_CONTROL)
     if action == RemoteControl.EQUIP:
-        _shrinkHeld(playerId)
+        takeHeld(playerId)
         setJob(entityId, Conductors.JOB_REMOTE_CONTROL)
     elif action == RemoteControl.UNEQUIP:
         compFactory.CreateItem(playerId).SpawnItemToPlayerCarried(
@@ -65,13 +67,17 @@ def interact(playerId, entityId, itemName):
         setJob(entityId, Conductors.JOB_REDSTONE_OPERATOR)
         forget(entityId)
     elif action == RemoteControl.COPY:
-        raw = encodeSlots(readSlots(_carried(playerId)))
-        compFactory.CreateExtraData(entityId).SetExtraData(RemoteControl.FREQUENCIES_KEY, raw)
-        robot = _robots.get(entityId)
-        if robot is not None:
-            _removeLinks(robot)
-            robot.raw = raw
+        copyFrequencies(entityId, _carried(playerId))
     return action is not None
+
+
+def copyFrequencies(entityId, controller):
+    raw = encodeSlots(readSlots(controller))
+    compFactory.CreateExtraData(entityId).SetExtraData(RemoteControl.FREQUENCIES_KEY, raw)
+    robot = _robots.get(entityId)
+    if robot is not None:
+        _removeLinks(robot)
+        robot.raw = raw
 
 
 class RailwaysRemoteControlSystem(System):
@@ -98,12 +104,14 @@ def forget(entityId):
 
 
 def tickRobot(entityId, robot):
+    if robot.raw is None:
+        return
     foot = compFactory.CreatePos(entityId).GetFootPos()
     if not foot:
         return
     dimensionId = compFactory.CreateDimension(entityId).GetEntityDimensionId()
     _settleLinks(robot, foot, dimensionId)
-    received = [link.received for link in robot.links] if robot.links else [0] * RemoteControl.KEYS
+    received = [link.received if link is not None else 0 for link in robot.links]
     seatId = compFactory.CreateRide(entityId).GetEntityRider()
     if seatId and seatId != _NO_RIDE:
         if not drive(entityId, robot, seatId, received):
@@ -112,26 +120,26 @@ def tickRobot(entityId, robot):
     robot.seat = None
     releaseRemote(entityId)
     _stopHonk(robot)
-    walk(entityId, foot, dimensionId, received)
+    walk(entityId, robot, tuple(foot), dimensionId, received)
 
 
 def _settleLinks(robot, foot, dimensionId):
-    if robot.raw is None:
-        return
     cell = (dimensionId, (int(math.floor(foot[0])), int(math.floor(foot[1])), int(math.floor(foot[2]))))
     if robot.links is None:
         slots = decodeSlots(robot.raw)
-        robot.links = [add(True, first, last, cell[1], dimensionId)
+        robot.links = [add(True, first, last, cell[1], dimensionId) if first or last else None
                        for first, last in (buttonItems(slots, key) for key in range(RemoteControl.KEYS))]
     elif cell != robot.cell:
         for link in robot.links:
-            link.moveTo(cell[1], dimensionId)
+            if link is not None:
+                link.moveTo(cell[1], dimensionId)
     robot.cell = cell
 
 
 def _removeLinks(robot):
     for link in robot.links or ():
-        link.remove()
+        if link is not None:
+            link.remove()
     robot.links = None
     robot.cell = None
 
@@ -207,20 +215,32 @@ def _stopHonk(robot):
         honk(train, False)
 
 
-def walk(entityId, foot, dimensionId, received):
+def walk(entityId, robot, foot, dimensionId, received):
+    last, robot.last = robot.last, None
     direction, strength = RemoteControl.walkTarget(received)
-    if not RemoteControl.walking(direction):
+    walking = RemoteControl.walking(direction)
+    if not walking and not robot.climbing:
+        return
+    motion = compFactory.CreateActorMotion(entityId)
+    current = motion.GetMotion() or (0.0, 0.0, 0.0)
+    robot.climbing = onClimbable(foot, dimensionId)
+    if not walking:
+        if robot.climbing:
+            motion.SetMotion(RemoteControl.climbMotion((current[0], current[2]), current[1], False))
         return
     goal = RemoteControl.walkGoal(foot, direction)
     rot = compFactory.CreateRot(entityId)
     yaw = RemoteControl.rotlerp((rot.GetRot() or (0.0, 0.0))[1], RemoteControl.targetYaw(foot, goal))
-    velocity = RemoteControl.walkVelocity(yaw, strength)
-    jump = RemoteControl.wantsJump(foot, goal, _groundY(goal, dimensionId)) \
-        and not _isAir((foot[0], foot[1] - GROUND_PROBE, foot[2]), dimensionId)
-    motion = compFactory.CreateActorMotion(entityId)
-    vertical = JUMP_VELOCITY if jump else (motion.GetMotion() or (0.0, 0.0, 0.0))[1]
-    motion.SetMotion((velocity[0], vertical, velocity[1]))
+    step = RemoteControl.walkVelocity(yaw, strength)
+    jump = RemoteControl.wantsJump(foot, goal, _groundY(goal, dimensionId))
+    if robot.climbing:
+        velocity = RemoteControl.climbMotion(step, current[1], jump or RemoteControl.blocked(foot, last))
+    else:
+        jump = jump and not _isAir((foot[0], foot[1] - GROUND_PROBE, foot[2]), dimensionId)
+        velocity = (step[0], JUMP_VELOCITY if jump else current[1], step[1])
+    motion.SetMotion(velocity)
     rot.SetRot((0.0, yaw))
+    robot.last = (foot, (velocity[0], velocity[2]))
 
 
 def _groundY(goal, dimensionId):

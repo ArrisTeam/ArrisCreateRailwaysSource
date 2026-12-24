@@ -5,25 +5,30 @@ import random
 from ..ArrisKit.Server.PlayerItems import giveItemToPlayer
 from ..ArrisKit.Server.WorldFx import playWorldSound
 from ..CreateSDK.BlockFx import playBlockDestroyEffect
+from ..CreateSDK.BlockSupport import hasSolidSide
 from ..CreateSDK.CollisionShapes import FULL, classify
 from ..CreateSDK.HingedDoorFamily import addHingedDoor
 from ..CreateSDK.Placements import PlacementRules
+from ..CreateSDK.Replaceable import VANILLA_REPLACEABLE_BLOCKS
 from ..CreateSDK.ServerInteractions import _registerHandler, checkCooldown
+from ..CreateSDK.ServerRedstone import registerHandler
 from ..CreateSDK.SlidingDoors import doorLocalClick, facingFromCardinal, hingeForPlacement, placementSides
 from ..CreateSDK.Wrenching import _playWrenchRemoveSound, mayBuild
 from ..QuModLibs.Server import levelId, serverApi
-from ..Shared import HingedDoors
+from ..Shared import DeployerPlayer, HingedDoors
+from . import ChunkWarmup, NeighborSignal
 from .EventListen import listenServerEvent
+from .HandSwing import NO_SWING
+from .NeighborSignal import hasSignal
 
 compFactory = serverApi.GetEngineCompFactory()
 AIR = {"name": "minecraft:air", "aux": 0}
 _CREATIVE = 1
 USE_COOLDOWN = 0.25
 WRENCH_PRIORITY = 60
-_OFFSETS = ((0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
+_FULL_SUPPORT = frozenset(("minecraft:soul_sand", "minecraft:mud"))
 _cascade = set()
 _breakers = {}
-_redstone = [None]
 
 
 class RailwaysHingedDoorPlacement(PlacementRules):
@@ -33,18 +38,13 @@ class RailwaysHingedDoorPlacement(PlacementRules):
     def onPlace(self, args):
         pos = (int(args["x"]), int(args["y"]), int(args["z"]))
         dimensionId = args["dimensionId"]
-        if _name(_above(pos), dimensionId) != "minecraft:air" or _name(_below(pos), dimensionId) == "minecraft:air":
+        if not _fits(pos, dimensionId):
             args["cancel"] = True
             return
         blockState = compFactory.CreateBlockState(levelId)
         states = dict(blockState.GetBlockStatesFromAuxValue(self.BLOCK_ID, int(args.get("auxData", 0) or 0)) or {})
-        facing = facingFromCardinal(states.get(HingedDoors.STATE_FACING))
-        if facing is None:
+        if not _placedStates(self.BLOCK_ID, pos, dimensionId, states, args):
             return
-        states[HingedDoors.STATE_HINGE] = _hinge(self.BLOCK_ID, pos, dimensionId, facing, args)
-        powered = _hasSignal(pos, dimensionId) or _hasSignal(_above(pos), dimensionId)
-        states.update({HingedDoors.STATE_UPPER: False, HingedDoors.STATE_OPEN: powered,
-                       HingedDoors.STATE_POWERED: powered, HingedDoors.STATE_WINDOWED: False})
         aux = blockState.GetBlockAuxValueFromStates(self.BLOCK_ID, states)
         if aux is not None and aux >= 0:
             args["auxData"] = aux
@@ -58,17 +58,21 @@ def registerHingedDoorFamily(ctx):
 def registerHingedDoors(ctx):
     for name in sorted(HingedDoors.BLOCKS):
         type("RailwaysHingedDoorPlacement_" + name.split(":", 1)[1], (RailwaysHingedDoorPlacement,), {"BLOCK_ID": name})
+    NeighborSignal.connect(ctx)
+    ChunkWarmup.clear()
     if ctx.hasCapability("redstone_signals"):
-        _redstone[0] = ctx.ext.redstone
         for name in sorted(HingedDoors.BLOCKS):
             ctx.ext.redstone.registerConsumerBlock(name)
     _registerHandler(WRENCH_PRIORITY, _isWrench, _wrench)
     _registerHandler(0, _isUse, _use, True)
     listenServerEvent("EntityPlaceBlockAfterServerEvent", _onPlaced)
     listenServerEvent("BlockNeighborChangedServerEvent", _onNeighborChanged)
-    listenServerEvent("BlockStrengthChangedServerEvent", _onStrengthChanged)
+    registerHandler("BlockStrengthChangedServerEvent")(_onStrengthChanged)
     listenServerEvent("ServerPlayerTryDestroyBlockEvent", _onTryDestroy)
     listenServerEvent("BlockRemoveServerEvent", _onRemoved)
+    if ctx.hasCapability("deployer_placed_block"):
+        for name in sorted(HingedDoors.BLOCKS):
+            ctx.ext.deployers.registerPlacedBlock(name, _deployerPlaced)
 
 
 def _above(pos):
@@ -109,11 +113,31 @@ def _writeBoth(lower, dimensionId, patch):
     blockState = compFactory.CreateBlockState(levelId)
     blockState.SetBlockStates(lower, patch, dimensionId)
     blockState.SetBlockStates(_above(lower), patch, dimensionId)
+    ChunkWarmup.wrote(lower, dimensionId)
 
 
 def _playDoorSound(lower, dimensionId, opened):
     sound = HingedDoors.SOUND_OPEN if opened else HingedDoors.SOUND_CLOSE
     playWorldSound(sound, (lower[0] + 0.5, lower[1] + 0.5, lower[2] + 0.5), dimensionId, 1.0, 0.9 + random.random() * 0.1)
+
+
+def _supported(pos, dimensionId):
+    name = _name(_below(pos), dimensionId)
+    return name in _FULL_SUPPORT or bool(hasSolidSide(_below(pos), dimensionId, "up", name))
+
+
+def _fits(pos, dimensionId):
+    return _name(_above(pos), dimensionId) in VANILLA_REPLACEABLE_BLOCKS and _supported(pos, dimensionId)
+
+
+def _placedStates(name, pos, dimensionId, states, args):
+    facing = facingFromCardinal(states.get(HingedDoors.STATE_FACING))
+    if facing is None:
+        return False
+    powered = hasSignal(pos, dimensionId) or hasSignal(_above(pos), dimensionId)
+    states.update({HingedDoors.STATE_HINGE: _hinge(name, pos, dimensionId, facing, args), HingedDoors.STATE_UPPER: False,
+                   HingedDoors.STATE_OPEN: powered, HingedDoors.STATE_POWERED: powered, HingedDoors.STATE_WINDOWED: False})
+    return True
 
 
 def _isFull(pos, dimensionId):
@@ -137,15 +161,35 @@ def _onPlaced(args):
     name = args.get("fullName")
     if name not in HingedDoors.BLOCKS:
         return
-    pos, dimensionId = (int(args["x"]), int(args["y"]), int(args["z"])), args["dimensionId"]
+    _placeUpper(name, (int(args["x"]), int(args["y"]), int(args["z"])), args["dimensionId"])
+
+
+def _placeUpper(name, pos, dimensionId):
     states = _states(pos, dimensionId)
-    if HingedDoors.isUpper(states) or _name(_above(pos), dimensionId) != "minecraft:air":
+    if HingedDoors.isUpper(states) or _name(_above(pos), dimensionId) not in VANILLA_REPLACEABLE_BLOCKS:
         return
     upper = dict(states)
     upper[HingedDoors.STATE_UPPER] = True
     aux = compFactory.CreateBlockState(levelId).GetBlockAuxValueFromStates(name, upper)
     if aux is not None and aux >= 0:
         compFactory.CreateBlockInfo(levelId).SetBlockNew(_above(pos), {"name": name, "aux": aux}, 0, dimensionId)
+
+
+def _deployerPlaced(ctx):
+    name, pos, dimensionId = ctx.blockName, tuple(ctx.pos), ctx.dimensionId
+    if not _fits(pos, dimensionId):
+        if hasattr(ctx, "refuse"):
+            ctx.refuse()
+        else:
+            _removeQuietly(pos, dimensionId)
+            _dropDoor(name, pos, dimensionId)
+        return
+    states = dict(_states(pos, dimensionId))
+    states[HingedDoors.STATE_FACING] = DeployerPlayer.facingOf(ctx.face)
+    click = DeployerPlayer.CLICK
+    if _placedStates(name, pos, dimensionId, states, {"face": ctx.face, "clickX": click, "clickY": click, "clickZ": click}):
+        compFactory.CreateBlockState(levelId).SetBlockStates(pos, states, dimensionId)
+    _placeUpper(name, pos, dimensionId)
 
 
 def _isUse(ctx):
@@ -155,10 +199,8 @@ def _isUse(ctx):
 
 def _use(ctx):
     lower, _name_, states = _door(tuple(int(v) for v in ctx.blockPos), ctx.dimensionId)
-    if lower is None:
-        return True
-    if not checkCooldown(ctx.playerId, ("railways_hinged_door", lower, ctx.dimensionId), USE_COOLDOWN):
-        return True
+    if lower is None or not checkCooldown(ctx.playerId, ("railways_hinged_door", lower, ctx.dimensionId), USE_COOLDOWN):
+        return NO_SWING
     opened = not HingedDoors.isOpen(states)
     _writeBoth(lower, ctx.dimensionId, {HingedDoors.STATE_OPEN: opened})
     _playDoorSound(lower, ctx.dimensionId, opened)
@@ -173,10 +215,8 @@ def _wrench(ctx):
     if not mayBuild(serverApi, ctx.playerId):
         return None
     lower, name, states = _door(tuple(int(v) for v in ctx.blockPos), ctx.dimensionId)
-    if lower is None:
-        return True
-    if not checkCooldown(ctx.playerId, ("railways_hinged_door", lower, ctx.dimensionId)):
-        return True
+    if lower is None or not checkCooldown(ctx.playerId, ("railways_hinged_door", lower, ctx.dimensionId)):
+        return NO_SWING
     if not ctx.sneaking:
         _writeBoth(lower, ctx.dimensionId, {HingedDoors.STATE_WINDOWED: not states.get(HingedDoors.STATE_WINDOWED)})
         return True
@@ -202,24 +242,14 @@ def repaintOtherHalf(pos, dimensionId, oldName, newName):
     return other
 
 
-def _hasSignal(pos, dimensionId):
-    redstone = _redstone[0]
-    for face, offset in zip(("down", "up", "north", "south", "west", "east"), _OFFSETS):
-        if redstone is not None:
-            if redstone.inputFrom(pos, dimensionId, face) > 0:
-                return True
-        elif compFactory.CreateRedStone(levelId).GetStrength(
-                (pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]), dimensionId) > 0:
-            return True
-    return False
-
-
-def refreshPowered(pos, dimensionId):
+def refreshPowered(pos, dimensionId, powered=None, sure=False):
     lower, _name_, states = _door(pos, dimensionId)
     if lower is None:
         return False
-    patch = HingedDoors.poweredPatch(states, _hasSignal(lower, dimensionId) or _hasSignal(_above(lower), dimensionId))
-    if patch is None:
+    if powered is None:
+        powered = hasSignal(lower, dimensionId) or hasSignal(_above(lower), dimensionId)
+    patch = HingedDoors.poweredPatch(states, powered)
+    if patch is None or not (powered or sure) and ChunkWarmup.deferred(lower, dimensionId, _settlePower):
         return False
     _writeBoth(lower, dimensionId, patch)
     if patch[HingedDoors.STATE_OPEN] != HingedDoors.isOpen(states):
@@ -227,14 +257,53 @@ def refreshPowered(pos, dimensionId):
     return True
 
 
+def _settlePower(pos, dimensionId):
+    if _door(pos, dimensionId)[0] is not None and not ChunkWarmup.waiting(pos, dimensionId, _settlePower):
+        refreshPowered(pos, dimensionId, sure=True)
+
+
 def _onNeighborChanged(args):
-    if args.get("blockName") in HingedDoors.BLOCKS:
-        refreshPowered((args["posX"], args["posY"], args["posZ"]), args["dimensionId"])
+    if args.get("blockName") not in HingedDoors.BLOCKS:
+        return
+    if args.get("toBlockName") in HingedDoors.BLOCKS and args.get("fromBlockName") == args.get("toBlockName"):
+        return
+    pos, dimensionId = (args["posX"], args["posY"], args["posZ"]), args["dimensionId"]
+    sure = ChunkWarmup.certain(args)
+    if refreshPowered(pos, dimensionId, sure=sure) and sure:
+        ChunkWarmup.followed(pos, dimensionId)
+    if (args.get("neighborPosX"), args.get("neighborPosY"), args.get("neighborPosZ")) == _below(pos):
+        compFactory.CreateGame(levelId).AddTimer(0.0, _settleSupport, pos, dimensionId)
 
 
 def _onStrengthChanged(args):
-    if args.get("blockName") in HingedDoors.BLOCKS:
-        refreshPowered((args["posX"], args["posY"], args["posZ"]), args["dimensionId"])
+    if args.get("blockName") not in HingedDoors.BLOCKS:
+        return
+    pos, dimensionId = (args["posX"], args["posY"], args["posZ"]), args["dimensionId"]
+    powered = int(args.get("newStrength", 0)) > 0
+    lost = not powered and int(args.get("oldStrength", 1)) > 0
+    lower, _name_, states = _door(pos, dimensionId)
+    if lower is None or ChunkWarmup.blinking(lower, dimensionId):
+        return
+    if (powered or lost) and bool(states.get(HingedDoors.STATE_POWERED)) == powered:
+        return
+    if not refreshPowered(lower, dimensionId, sure=lost) and (powered or lost):
+        judge = ChunkWarmup.unseen if powered else ChunkWarmup.blinked
+        judge([lower, _above(lower)], dimensionId, refreshPowered, _settlePower)
+
+
+def _settleSupport(pos, dimensionId):
+    lower, name, _states_ = _door(pos, dimensionId)
+    if lower != pos or _supported(lower, dimensionId):
+        return
+    playBlockDestroyEffect(lower, name, 0, dimensionId)
+    _removeQuietly(_above(lower), dimensionId)
+    _removeQuietly(lower, dimensionId)
+    _dropDoor(name, lower, dimensionId)
+
+
+def _dropDoor(name, pos, dimensionId):
+    compFactory.CreateItem(levelId).SpawnItemToLevel({"newItemName": name, "newAuxValue": 0, "count": 1},
+                                                     dimensionId, (pos[0] + 0.5, pos[1] + 0.5, pos[2] + 0.5))
 
 
 def _removeQuietly(pos, dimensionId):
@@ -273,5 +342,4 @@ def _settleRemoved(pos, dimensionId, name, upper):
         return
     _removeQuietly(other, dimensionId)
     if upper and not (breaker and compFactory.CreateGame(levelId).GetPlayerGameType(breaker) == _CREATIVE):
-        compFactory.CreateItem(levelId).SpawnItemToLevel({"newItemName": name, "newAuxValue": 0, "count": 1},
-                                                         dimensionId, (other[0] + 0.5, other[1] + 0.5, other[2] + 0.5))
+        _dropDoor(name, other, dimensionId)
