@@ -56,7 +56,8 @@ class RailwaysTrackCoupler(SingleBlockEntityEdgePoint):
 
     def blockEntityAdded(self, entity, front):
         super(RailwaysTrackCoupler, self).blockEntityAdded(entity, front)
-        self._notifyTrains()
+        if getattr(entity,'bodyRailwayManager',None) is None:
+            self._notifyTrains()
 
     def _notifyTrains(self):
         if self.edgeLocation is None:

@@ -48,6 +48,31 @@ def exitOf(dimensionId, ventPos, direction):
     return None if target is None else ConductorVents.landing(target, _airAt(dimensionId))
 
 
+def bodyCandidates(dimensionId):
+    """Only offer live, unmounted conductors to the local vent graph."""
+    for actor in trackedConductors():
+        if _cooldowns.get(actor, 0) > 0 or _dimension(actor) != dimensionId:
+            continue
+        rider = compFactory.CreateRide(actor).GetEntityRider()
+        if rider not in (None, '', -1, _NO_RIDE):
+            continue
+        foot = compFactory.CreatePos(actor).GetFootPos()
+        if foot:
+            velocity = compFactory.CreateActorMotion(actor).GetMotion()
+            yield actor, tuple(foot), velocity or (0., 0., 0.)
+
+
+def moveOnBody(actor, position):
+    """Share cooldown and idle tracking with native terrain vents."""
+    if actor not in trackedConductors() or _cooldowns.get(actor, 0) > 0:
+        return False
+    if compFactory.CreatePos(actor).SetFootPos(tuple(position)) is False:
+        return False
+    _cooldowns[actor] = ConductorVents.COOLDOWN
+    _idle.pop(actor, None)
+    return True
+
+
 def teleportConductor(conductorId, ventPos, direction=None):
     moved = False
     if direction is not None or _cooldowns.get(conductorId, 0) <= 0:

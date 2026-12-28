@@ -55,10 +55,12 @@ class RailwaysTrackSwitch(SingleBlockEntityEdgePoint):
         if comp is not None:
             self.locked = bool(comp.locked)
             self.autoTrainsSwitch = comp.autoMode == Switches.AUTO
+        self._bodyManager = getattr(entity, 'bodyRailwayManager', None)
         located = pointLocation(self)
         if located is not None:
             calculateExits(self, located)
-            notifyTrains(located[0], located[1])
+            if self._bodyManager is None:
+                notifyTrains(located[0], located[1])
 
     def onRemoved(self, graph):
         self.setEdgesActive(graph)
@@ -84,7 +86,8 @@ class RailwaysTrackSwitch(SingleBlockEntityEdgePoint):
         if state in self.byState and state != self.state:
             self.state = state
             self.ticks = UPDATE_TICKS
-            MANAGER.markTracksDirty()
+            if getattr(self, '_bodyManager', None) is None:
+                MANAGER.markTracksDirty()
             return True
         return False
 
@@ -176,7 +179,8 @@ class RailwaysTrackSwitch(SingleBlockEntityEdgePoint):
 
 def pointLocation(point):
     edgeLocation = point.edgeLocation
-    graph = MANAGER.getGraph(edgeLocation[0]) if edgeLocation else None
+    manager = getattr(point, '_bodyManager', None) or MANAGER
+    graph = manager.getGraph(edgeLocation[0]) if edgeLocation else None
     if graph is None:
         return None
     edge = graph.getConnection(graph.locateNode(edgeLocation[0]), graph.locateNode(edgeLocation[1]))
