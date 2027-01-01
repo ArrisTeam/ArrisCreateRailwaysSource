@@ -49,4 +49,5 @@ STEPS = [
     ("fuel_tanks", "Client.FuelTanks:registerFuelTanksClient", None),
     ("portable_fuel_interface", "Client.PortableFuelInterface:registerPortableFuelInterfaceClient", "portable_interfaces"),
     ("track_casing", "Client.TrackCasing:registerTrackCasingClient", None),
+    ("body_visuals", "Client.BodyVisuals:registerBodyVisuals", None),
 ]

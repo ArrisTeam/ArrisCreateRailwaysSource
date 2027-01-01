@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from ..CreateSDK.AnimatedFlywheelsClient import _renderState, register, registerExternalRule
+from ..CreateSDK.AnimatedFlywheelsClient import Cell, Pose, WHOLE_SHAFT, _renderState, register, registerExternalRule
 from ..QuModLibs.Client import clientApi
 from ..Shared import AnimatedFlywheels, ClientSettings
 from . import Settings
@@ -19,10 +19,19 @@ def hidden(states):
     return {"hidden": True}
 
 
+def shaftAngle(view):
+    parity = (view.data or {}).get(AnimatedFlywheels.PARITY)
+    if not parity or not WHOLE_SHAFT:
+        return 0.0
+    pose = WHOLE_SHAFT(Pose(euler=AnimatedFlywheels.blockEuler(view.states)), Cell(None, tuple(parity)))
+    return float(pose.childEuler[1]) if pose.childEuler else 0.0
+
+
 def provider(view):
-    return [{"entityType": AnimatedFlywheels.MOUNTED_ENTITY, "core": AnimatedFlywheels.coreEuler(view.states),
+    core = AnimatedFlywheels.coreEuler(view.states)
+    return [{"entityType": AnimatedFlywheels.MOUNTED_ENTITY, "core": core,
              "molang": {AnimatedFlywheels.TEX_VAR: float(AnimatedFlywheels.textureIndex(view.blockName)),
-                        AnimatedFlywheels.ANGLE_VAR: 0.0}}]
+                        AnimatedFlywheels.ANGLE_VAR: 0.0, AnimatedFlywheels.SHAFT_VAR: shaftAngle(view)}}]
 
 
 def onFrame(view, frame):

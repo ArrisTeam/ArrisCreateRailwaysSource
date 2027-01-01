@@ -9,9 +9,15 @@ WHEEL_RADIUS = 1.4375
 AXIS_STATE = "create:axis"
 TEX_VAR = "query.mod.flywheel_tex"
 ANGLE_VAR = "query.mod.flywheel_angle"
+SHAFT_VAR = "query.mod.flywheel_shaft"
+PARITY = "parity"
 CARRIAGE_KIND = "carriage"
 BLOCKS = (Flywheels.MAIN_FLYWHEEL,) + tuple(Palettes.blockOf(Flywheels.KIND, color) for color in Palettes.COLORS)
 _CORE = {"x": (0.0, 0.0, -90.0), "y": (0.0, 0.0, 0.0), "z": (-90.0, 0.0, 0.0)}
+
+
+def parityData(pos):
+    return {PARITY: [int(v) % 2 for v in pos]}
 
 
 def textureIndex(blockName):
@@ -25,6 +31,11 @@ def axisOf(states):
 
 def coreEuler(states):
     return _CORE[axisOf(states)]
+
+
+def blockEuler(states):
+    x, y, z = coreEuler(states)
+    return 0.0 - x, y, 0.0 - z
 
 
 def directionOf(forward):

@@ -13,7 +13,11 @@ def playBlockDestroyParticle(args):
         blockPos = (args["posX"], args["posY"], args["posZ"])
     else:
         blockPos = (args["posX"] + 0.5, args["posY"] + 0.5, args["posZ"] + 0.5)
-    compFactory.CreateBlockInfo(levelId).AddTerrainDestroyParticleEffect(blockName, auxValue, blockPos)
+    blockInfo = compFactory.CreateBlockInfo(levelId)
+    if hasattr(blockInfo, "SpawnDestroyParticleEffect"):
+        blockInfo.SpawnDestroyParticleEffect(blockName, auxValue, blockPos)
+        return
+    blockInfo.AddTerrainDestroyParticleEffect(blockName, auxValue, blockPos)
     compFactory.CreateGame(levelId).AddTimer(
         0.1,
         lambda: compFactory.CreateBlockInfo(levelId).RemoveTerrainDestroyParticleEffect(blockName, auxValue, blockPos),

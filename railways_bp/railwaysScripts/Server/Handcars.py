@@ -92,9 +92,7 @@ def place(playerId, dimensionId, pos, shape, look=None, consume=None):
     if location is None:
         _deny(playerId, NO_TRACK, pos, dimensionId, tip)
         return None
-    contraption = templateContraption(Handcars.anchorOf(pos), Handcars.EAST, Handcars.BLOCKS, Handcars.BOXES)
-    train = spawnTrain(MANAGER, location, Handcars.BLOCK, contraption, playerId, name=Handcars.TITLE,
-                       tags=(Handcars.TAG,), bogeyData={"style": Handcars.STYLE})
+    train = _spawn(MANAGER, location, pos, playerId)
     if train is None:
         return None
     if consume is not None:
@@ -103,6 +101,27 @@ def place(playerId, dimensionId, pos, shape, look=None, consume=None):
         _shrinkHeld(playerId)
     playControllerClickSound(pos, 1.0, dimensionId=dimensionId)
     return train
+
+
+def _spawn(manager, location, pos, playerId):
+    contraption = templateContraption(Handcars.anchorOf(pos), Handcars.EAST, Handcars.BLOCKS, Handcars.BOXES)
+    return spawnTrain(manager, location, Handcars.BLOCK, contraption, playerId, name=Handcars.TITLE,
+                      tags=(Handcars.TAG,), bogeyData={"style": Handcars.STYLE})
+
+
+def bodyTemplate(graphManager, receiver, dimensionId, pos, shape, material, look, playerId):
+    if not Handcars.canPlaceOn(trackTypeOf(material)):
+        return None, NO_TRACK
+    if len(AXES[shape]) != 1:
+        return None, JUNCTION
+    _axis, front = getNearestTrackAxis(shape, look)
+    location = locate(graphManager, dimensionId, pos, front, None)
+    if location is None:
+        return None, NO_TRACK
+    train = _spawn(receiver, location, pos, playerId)
+    if train is None:
+        return None, NO_TRACK
+    return train, None
 
 
 def _shrinkHeld(playerId):
@@ -132,8 +151,12 @@ def pickUp(playerId, train, carriage, relPos):
 def onCollision(train, point):
     if not train.invalid:
         train.invalid = True
-        LoaderSystem.getSystem().CreateEngineItemEntity({"newItemName": Handcars.ITEM, "newAuxValue": 0, "count": 1},
-                                                        _dimensionOf(train), tuple(point))
+        impact = getattr(getattr(train, "env", None), "bodyTemplateImpact", None)
+        if impact:
+            impact(train, tuple(point))
+        else:
+            LoaderSystem.getSystem().CreateEngineItemEntity({"newItemName": Handcars.ITEM, "newAuxValue": 0, "count": 1},
+                                                            _dimensionOf(train), tuple(point))
     train.awardCrashAdvancements()
     return True
 
@@ -143,18 +166,22 @@ def _carried(playerId):
     return item.get("newItemName") if item else None
 
 
+def driverExhaustion(playerId, speed):
+    amount = Handcars.exhaustion(speed, _carried(playerId), option("handcarHungerMultiplier"))
+    if amount <= 0.0:
+        return
+    player = compFactory.CreatePlayer(playerId)
+    current = player.GetPlayerCurrentExhaustionValue()
+    if current is not None:
+        player.SetPlayerCurrentExhaustionValue(min(Handcars.EXHAUSTION_CAP, float(current) + amount))
+
+
 def tickHunger(trains):
     for train in trains:
         if train.invalid or not hasTag(train, Handcars.TAG) or not train.speed:
             continue
         for playerId in playersControlling(train.id):
-            amount = Handcars.exhaustion(train.speed, _carried(playerId), option("handcarHungerMultiplier"))
-            if amount <= 0.0:
-                continue
-            player = compFactory.CreatePlayer(playerId)
-            current = player.GetPlayerCurrentExhaustionValue()
-            if current is not None:
-                player.SetPlayerCurrentExhaustionValue(min(Handcars.EXHAUSTION_CAP, float(current) + amount))
+            driverExhaustion(playerId, train.speed)
 
 
 class RailwaysHandcarSystem(System):
